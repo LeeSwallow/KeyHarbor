@@ -19,6 +19,11 @@ ignore = [
   # basic-toml is unmaintained; it is a build-time dependency of age's i18n
   # proc-macros (i18n-config) and is not linked into the binary.
   { id = "RUSTSEC-2026-0374", reason = "build-time proc-macro dependency of age i18n only" },
+  # curve25519-dalek 4.1.3: wrong results in the AVX-512 backend only, which needs a nightly
+  # compiler and an x86-64 CPU with avx512ifma. Releases are built with stable Rust, and
+  # age's X25519 recipients are not used (scrypt passphrase only, docs/design/07 §7.7).
+  # age 0.12 pins 4.x; drop this when age moves to a fixed release.
+  { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend needs nightly; stable builds, and X25519 recipients are unused" },
 ]
 
 [licenses]
