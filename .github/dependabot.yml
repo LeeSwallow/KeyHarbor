@@ -7,6 +7,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+    ignore:
+      # Diesel 2.4 accepts libsqlite3-sys < 0.40 and only one can be linked (Cargo.toml).
+      # Remove this when Diesel takes 0.40.
+      - dependency-name: libsqlite3-sys
+        versions: [">=0.40"]
     groups:
       minor-and-patch:
         update-types: [minor, patch]
