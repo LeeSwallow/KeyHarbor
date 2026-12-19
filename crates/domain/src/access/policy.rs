@@ -96,7 +96,7 @@ pub fn parse_agent(value: &str) -> Result<String, InvalidValue> {
     Ok(value.to_owned())
 }
 
-/// The name a requester acts as: an MCP server's `--agent`, `keyharbor run --agent`, a
+/// The name a requester acts as: an MCP server's `--agent`, a
 /// control-socket caller. Valid as for `parse_agent`, but never `*`: as a requester it would
 /// match only the `*` rules and dodge those written for a real name.
 #[derive(Clone, Debug, Eq, PartialEq)]

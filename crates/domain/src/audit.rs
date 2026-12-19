@@ -18,6 +18,8 @@ pub enum AuditKind {
     HandoffResumed,
     PolicyChanged,
     VaultItemChanged,
+    /// Written by releases that had `keyharbor run` (retired, R-52). Nothing records it any
+    /// more; the kind stays so that a usage record holding such rows can still be read.
     EnvInjected,
     /// The guard stopped all substitution in a session (focus moved during input, repeated
     /// probing with vault values).

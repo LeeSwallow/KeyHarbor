@@ -24,8 +24,9 @@ pub struct ItemRow {
     pub domain: u8,
     pub kind: String,
     pub origin_binding: bool,
-    /// `keyharbor run` may inject the values (signed in the metadata MAC).
-    pub run_allowed: bool,
+    /// The byte that once allowed `keyharbor run` to inject the values. It decides nothing
+    /// any more (R-52); it is stored because metadata MACs v2–v5 sign it.
+    pub legacy_run_allowed: bool,
     /// The last day of use, `YYYY-MM-DD` (signed in the metadata MAC); `None` never expires.
     pub expires_at: Option<String>,
     /// What the item is for (plaintext, signed).

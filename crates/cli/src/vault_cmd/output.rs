@@ -43,7 +43,6 @@ pub fn summary_json(item: &ItemSummary) -> serde_json::Value {
         "fields": item.fields,
         "origins": item.origins,
         "origin_binding": item.origin_binding,
-        "run_allowed": item.run_allowed,
         "otp_allowed": item.otp_allowed,
         "expires_at": item.expires_at.map(|e| e.to_string()),
         "description": item.description,

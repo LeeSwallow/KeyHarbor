@@ -152,7 +152,7 @@ fn skills_and_commands_are_well_formed() {
             assert!(!field("description").is_empty(), "{}", path.display());
         }
     }
-    assert_eq!(skills, 6);
+    assert_eq!(skills, 5);
 }
 
 #[test]

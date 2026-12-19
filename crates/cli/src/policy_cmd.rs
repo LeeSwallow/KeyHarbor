@@ -25,7 +25,7 @@ pub enum PolicyCmd {
 
 #[derive(Args)]
 pub struct RuleArgs {
-    /// Agent name given to `mcp --agent` or `run --agent`, or * for every agent
+    /// Agent name given to `mcp --agent`, or * for every agent
     #[arg(long)]
     agent: String,
     /// session, item, domain, create_session or raw_cdp

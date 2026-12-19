@@ -6,7 +6,7 @@
 //! ```
 
 use keyharbor_domain::vault::{FieldName, ItemName, PlaceholderRef};
-use keyharbor_guard::pep::mask::{Masker, StreamMasker};
+use keyharbor_guard::pep::mask::Masker;
 use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
@@ -86,8 +86,8 @@ fn one_round(bytes: usize, f: &mut impl FnMut()) -> f64 {
 #[test]
 #[ignore = "measurement; run with --ignored --nocapture"]
 fn masking_throughput_by_vault_and_text_size() {
-    println!("\n| values | build ms | text KiB | redact MiB/s | stream MiB/s |");
-    println!("|---:|---:|---:|---:|---:|");
+    println!("\n| values | build ms | text KiB | redact MiB/s |");
+    println!("|---:|---:|---:|---:|");
     for &values in VALUE_COUNTS {
         let start = Instant::now();
         let masker = masker(values);
@@ -97,17 +97,7 @@ fn masking_throughput_by_vault_and_text_size() {
             let redact = throughput(text.len(), || {
                 std::hint::black_box(masker.redact(&text));
             });
-            let stream = throughput(text.len(), || {
-                let mut s = StreamMasker::new(&masker);
-                for chunk in text.as_bytes().chunks(CHUNK) {
-                    std::hint::black_box(s.push(chunk));
-                }
-                std::hint::black_box(s.flush());
-            });
-            println!(
-                "| {values} | {build:.1} | {} | {redact:.0} | {stream:.0} |",
-                size / 1024
-            );
+            println!("| {values} | {build:.1} | {} | {redact:.0} |", size / 1024);
         }
     }
 }

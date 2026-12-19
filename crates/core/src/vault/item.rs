@@ -26,8 +26,6 @@ pub struct NewItem {
 /// Attributes a new item may set beyond its fields and origins; each defaults sensibly.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ItemDetails {
-    /// `None` uses the kind's default (secret and env items yes, the others no; R-36).
-    pub run_allowed: Option<bool>,
     pub expiry: ExpiryChoice,
     pub description: Option<Description>,
     /// Overrides of the kind's field descriptions; each names a field the item has.
@@ -56,7 +54,6 @@ pub struct ItemChange {
     pub remove_fields: Vec<FieldName>,
     pub origins: Option<Vec<Origin>>,
     pub origin_binding: Option<bool>,
-    pub run_allowed: Option<bool>,
     /// `Some(None)` removes the expiry.
     pub expiry: Option<Option<Expiry>>,
     /// `Some(None)` removes the description.
@@ -83,7 +80,6 @@ pub struct ItemSummary {
     pub fields: Vec<String>,
     pub origins: Vec<String>,
     pub origin_binding: bool,
-    pub run_allowed: bool,
     /// Agents may type the item's one-time codes while `agent_otp` is on (#206).
     pub otp_allowed: bool,
     pub expires_at: Option<Expiry>,

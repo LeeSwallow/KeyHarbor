@@ -63,4 +63,4 @@ pub use session::{
     browser_choice, upload, validate_navigation_url, validate_start_url,
 };
 pub use site::handoff_site;
-pub use vault::{item_pattern, password, tag};
+pub use vault::{password, tag};

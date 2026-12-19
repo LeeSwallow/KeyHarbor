@@ -181,28 +181,8 @@ fn a_changed_value_can_be_reverted_without_showing_it() {
         &["vault", "edit", "api", "--stdin"],
         r#"{"value":"value-TWO-5678"}"#,
     );
-    let which = || {
-        cli(
-            &data,
-            &keys,
-            &[
-                "run",
-                "--file",
-                "F=api.value",
-                "--",
-                "sh",
-                "-c",
-                "if test \"$(cat \"$F\")\" = \"$1\"; then echo one; else echo two; fi",
-                "_",
-                "value-ONE-1234",
-            ],
-            "",
-        )
-    };
-    assert_eq!(which(), "two\n");
     let reverted = cli(&data, &keys, &["vault", "revert", "api"], "");
     assert_eq!(reverted, "reverted\tapi\tvalue\n");
-    assert_eq!(which(), "one\n");
     let listed = cli(&data, &keys, &["vault", "list", "--json"], "");
     assert!(
         !listed.contains("value-") && listed.contains("\"tampered\":false"),
@@ -221,7 +201,7 @@ fn plain_fields_show_their_values_and_marking_one_needs_a_person() {
         &data,
         &keys,
         &[
-            "vault", "add", "app", "--kind", "env", "--plain", "PORT", "--stdin",
+            "vault", "add", "app", "--kind", "secret", "--plain", "PORT", "--stdin",
         ],
         r#"{"API_KEY":"key-SECRET-1234","PORT":"8081"}"#,
     );
@@ -229,22 +209,6 @@ fn plain_fields_show_their_values_and_marking_one_needs_a_person() {
         serde_json::from_str(&cli(&data, &keys, &["vault", "list", "--json"], "")).unwrap();
     assert_eq!(listed[0]["plain_values"], json!({"PORT": "8081"}));
     assert!(!listed.to_string().contains("key-SECRET"));
-    let out = cli(
-        &data,
-        &keys,
-        &[
-            "run",
-            "--env",
-            "app",
-            "--",
-            "sh",
-            "-c",
-            "echo $PORT $API_KEY",
-        ],
-        "",
-    );
-    assert_eq!(out, "8081 {{secret:app.API_KEY}}\n");
-
     let refused = Command::new(env!("CARGO_BIN_EXE_keyharbor"))
         .arg("--data-dir")
         .arg(&data)

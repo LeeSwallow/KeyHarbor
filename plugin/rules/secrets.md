@@ -10,4 +10,5 @@
   user (handing-off-to-the-user).
 - Do not ask the user to paste a password or key into the chat. Ask through KeyHarbor
   (asking-for-a-secret), where the value goes straight to the vault.
-- Do not write secrets into files, URLs or command arguments yourself; use `keyharbor run`.
+- Do not write secrets into files, URLs or command arguments. KeyHarbor types values into
+  pages only; a value a shell command needs is the user's to provide.

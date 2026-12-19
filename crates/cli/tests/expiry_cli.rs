@@ -70,7 +70,7 @@ impl Cli {
             .unwrap()
     }
     fn add_env(&self, name: &str, extra: &[&str]) {
-        let mut args = vec!["vault", "add", name, "--kind", "env", "--stdin"];
+        let mut args = vec!["vault", "add", name, "--kind", "secret", "--stdin"];
         args.extend_from_slice(extra);
         self.ok(
             &args,
@@ -103,16 +103,11 @@ fn items_never_expire_by_default_and_are_refused_after_their_last_day() {
         line.contains(&format!("\texpires {}", days_from_today(30))),
         "{line}"
     );
-    c.ok(&["run", "--env", "soon", "--", "true"], None);
 
     // An expiry in the past may be set (shortening never asks) and stops every use.
     c.ok(&["vault", "edit", "soon", "--expires", "2020-01-31"], None);
     assert_eq!(c.item("soon")["expired"], true);
     assert!(c.ok(&["vault", "list"], None).contains("\texpired"));
-    let error = c.fails(&["run", "--env", "soon", "--", "true"]);
-    assert!(error.contains("denied: soon (expired)"), "{error}");
-    let audit = c.ok(&["audit", "--json"], None);
-    assert!(audit.contains("\"result\":\"expired\""), "{audit}");
 
     // Extending or removing it needs a person; the value was kept all along.
     for args in [
@@ -151,7 +146,6 @@ fn a_person_extends_an_expiry_and_new_items_follow_the_default_ttl() {
         "{}",
         extended.output
     );
-    c.ok(&["run", "--env", "soon", "--", "true"], None);
 
     assert_eq!(
         c.ok(&["settings", "get", "default_item_ttl"], None),

@@ -8,7 +8,6 @@
 //! - [`mac`] — HMAC-SHA256 and its constant-time check.
 //! - [`otp`] — RFC 6238 one-time codes from a login's seed (totp-rs).
 //! - [`random`] — keys and nonces from the OS generator.
-//! - [`token`] — random bearer tokens checked in constant time.
 //! - [`export`] — passphrase encryption in the age format.
 
 pub mod aead;
@@ -18,6 +17,5 @@ pub mod kdf;
 pub mod mac;
 pub mod otp;
 pub mod random;
-pub mod token;
 
 pub use keyharbor_domain::secret::{SecretKey, VaultError};

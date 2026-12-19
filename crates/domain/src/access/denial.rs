@@ -14,7 +14,7 @@ pub enum DenialReason {
     Policy,
     /// The frame's origin is not one of the item's origins.
     Origin,
-    /// A developer item or a credential lists no origin, so it goes into no page (R-36, J-280).
+    /// An API key or a credential lists no origin, so it goes into no page (R-36, J-280).
     NoOrigin,
     /// A password field may go only into a password input (C1).
     FieldKind,
@@ -28,14 +28,8 @@ pub enum DenialReason {
     Navigating,
     /// The vault could not be read.
     Vault,
-    /// `keyharbor run` may not inject the item (R-35).
-    RunNotAllowed,
     /// The item's expiry date has passed (R-37).
     Expired,
-    /// A program inside `keyharbor run` asked for an item the run did not cover (channel ④).
-    OutsideRun,
-    /// A request to a run's lookup socket did not carry the run's token (channel ④).
-    BadToken,
     /// Agents may not type one-time codes: `agent_otp` is off (R-48(3)).
     OtpOff,
     /// The item's one-time codes are turned off (`otp_allowed`, R-48(3)).
@@ -43,7 +37,7 @@ pub enum DenialReason {
 }
 
 impl DenialReason {
-    pub const ALL: [DenialReason; 18] = [
+    pub const ALL: [DenialReason; 15] = [
         Self::NotFound,
         Self::Tampered,
         Self::Discarded,
@@ -56,10 +50,7 @@ impl DenialReason {
         Self::Locked,
         Self::Navigating,
         Self::Vault,
-        Self::RunNotAllowed,
         Self::Expired,
-        Self::OutsideRun,
-        Self::BadToken,
         Self::OtpOff,
         Self::OtpNotAllowed,
     ];
@@ -78,10 +69,7 @@ impl DenialReason {
             Self::Locked => "locked",
             Self::Navigating => "navigating",
             Self::Vault => "vault",
-            Self::RunNotAllowed => "run-not-allowed",
             Self::Expired => "expired",
-            Self::OutsideRun => "outside-run",
-            Self::BadToken => "bad-token",
             Self::OtpOff => "otp-off",
             Self::OtpNotAllowed => "otp-not-allowed",
         }
@@ -117,12 +105,7 @@ impl DenialReason {
             Self::Locked => SESSION_UNLOCK,
             Self::Navigating => "a page was loading; try again once it has loaded",
             Self::Vault => "the vault could not be read; check keyharbor status",
-            Self::RunNotAllowed => "keyharbor vault edit <item> --run-allowed on",
             Self::Expired => "keyharbor vault edit <item> --expires-in <N>d (or --no-expiry)",
-            Self::OutsideRun => "keyharbor run --allow <pattern> -- …",
-            Self::BadToken => {
-                "only the program keyharbor run started may ask; check what else used its socket"
-            }
             Self::OtpOff => {
                 "type the code yourself (handoff), or let agents type codes: keyharbor settings set agent_otp true"
             }

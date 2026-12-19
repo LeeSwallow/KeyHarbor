@@ -81,7 +81,7 @@ fn item_and_field_descriptions_round_trip() {
             "add",
             "openai",
             "--kind",
-            "env",
+            "secret",
             "--stdin",
             "--description",
             "OpenAI for the docs bot",
@@ -97,10 +97,7 @@ fn item_and_field_descriptions_round_trip() {
         "Project docs-bot key"
     );
     // A field without its own description shows the kind's.
-    assert_eq!(
-        item["field_descriptions"]["OPENAI_ORG"],
-        "Environment variable"
-    );
+    assert_eq!(item["field_descriptions"]["OPENAI_ORG"], "Custom field");
 
     c.ok(
         &[
@@ -118,10 +115,7 @@ fn item_and_field_descriptions_round_trip() {
     );
     let item = c.item("openai");
     assert_eq!(item["description"], "OpenAI, staging");
-    assert_eq!(
-        item["field_descriptions"]["OPENAI_API_KEY"],
-        "Environment variable"
-    );
+    assert_eq!(item["field_descriptions"]["OPENAI_API_KEY"], "Custom field");
     assert_eq!(item["field_descriptions"]["OPENAI_ORG"], "Organization id");
     c.ok(&["vault", "edit", "openai", "--no-description"], None);
     assert_eq!(c.item("openai")["description"], Value::Null);

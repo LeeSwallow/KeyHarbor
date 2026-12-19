@@ -103,6 +103,7 @@ impl Vault {
             keys,
             domain_keys,
         };
+        vault.retire_env_items()?;
         vault.ensure_developer_domain()?;
         Ok(vault)
     }

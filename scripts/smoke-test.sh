@@ -37,15 +37,14 @@ done
 step "init ok (keychain items:$ids)"
 printf '{"password":"%s-pw"}' "$secret" | run --data-dir "$d1" vault add blog --kind login --origin https://blog.example.com --set username=me --stdin
 printf '{"number":"%s-card","cvc":"9876"}' "$secret" | run --data-dir "$d1" vault add visa --kind card --stdin
-printf 'API_KEY=%s-env\n' "$secret" > "$tmp/app.env"
-run --data-dir "$d1" vault import-env app "$tmp/app.env"
+printf '{"value":"%s-key"}' "$secret" | run --data-dir "$d1" vault add api --kind secret --origin https://console.example.com --stdin
 run --data-dir "$d1" vault list
 run --data-dir "$d1" vault rotate-domain payment
 run --data-dir "$d1" vault rotate-root
 printf 'smoke passphrase\n' | run --data-dir "$d1" vault export "$tmp/backup.age" --passphrase-stdin
 printf 'smoke passphrase\n' | run --data-dir "$d2" vault import "$tmp/backup.age" --passphrase-stdin
 run --data-dir "$d2" vault list
-step "add · import-env · rotate · export · import done"
+step "add · rotate · export · import done"
 
 [ "$("$bin" --data-dir "$d2" vault list 2>/dev/null | wc -l | tr -d ' ')" = 3 ] && step "imported vault has 3 items" || { echo "✗ imported vault does not have 3 items"; fail=1; }
 if grep -q "$secret" "$log" || grep -q 9876 "$log"; then echo "✗ a secret value appeared in the output"; fail=1; else step "no secret value in any output"; fi

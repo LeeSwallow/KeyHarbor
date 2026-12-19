@@ -33,7 +33,7 @@ pub struct Fill<'a> {
     pub plain: &'a [FieldName],
 }
 
-/// Secret fields (per the kind registry, every `env` field included) never come from argv.
+/// Secret fields (per the kind registry) never come from argv.
 /// A field the person names and marks plain may (R-48), unless some kind declares that name
 /// secret (`password`): such a name stays off the command line whatever it is marked.
 fn allowed_on_argv(kind: ItemKind, field: &str, plain: &[FieldName]) -> bool {
@@ -47,8 +47,8 @@ pub fn item_name(name: &str) -> Result<ItemName> {
     ItemName::parse(name).map_err(|e| anyhow!(e.to_string()))
 }
 
-pub fn field_name(kind: ItemKind, name: &str) -> Result<FieldName> {
-    kind.field_name(name).map_err(|e| anyhow!(e.to_string()))
+pub fn field_name(name: &str) -> Result<FieldName> {
+    FieldName::parse(name).map_err(|e| anyhow!(e.to_string()))
 }
 
 pub fn origins(values: &[String]) -> Result<Vec<Origin>> {
@@ -70,7 +70,7 @@ pub fn collect_fields(
         if !allowed_on_argv(kind, name, fill.plain) {
             bail!("field {name} is secret; use the prompt or --stdin");
         }
-        fields.push((field_name(kind, name)?, Zeroizing::new(value.to_owned())));
+        fields.push((field_name(name)?, Zeroizing::new(value.to_owned())));
     }
     if input.stdin {
         let mut raw = Zeroizing::new(String::new());
@@ -81,7 +81,7 @@ pub fn collect_fields(
             let serde_json::Value::String(value) = value else {
                 bail!("field {name} must be a JSON string");
             };
-            fields.push((field_name(kind, &name)?, Zeroizing::new(value)));
+            fields.push((field_name(&name)?, Zeroizing::new(value)));
         }
         return Ok(fields);
     }
@@ -98,7 +98,7 @@ pub fn collect_fields(
     for field in asked {
         let value = Zeroizing::new(rpassword::prompt_password(prompt(kind, &field))?);
         if !value.is_empty() {
-            fields.push((field_name(kind, &field)?, value));
+            fields.push((field_name(&field)?, value));
         }
     }
     Ok(fields)
@@ -118,15 +118,15 @@ fn prompt(kind: ItemKind, field: &str) -> String {
 fn prompted_fields(kind: ItemKind, input: &FieldInput, fill: &Fill<'_>) -> Result<Vec<String>> {
     let mut out: Vec<String> = Vec::new();
     if fill.kind_secrets {
-        let Some(schema) = kind.schema() else {
-            bail!("env items take values from --stdin or `vault import-env`");
-        };
-        let secrets = schema.into_iter().filter(|f| kind.is_secret_field(f));
+        let secrets = kind
+            .schema()
+            .into_iter()
+            .filter(|f| kind.is_secret_field(f));
         out.extend(secrets.map(str::to_owned));
     }
     out.extend(fill.template.iter().map(|f| f.as_str().to_owned()));
     for field in &input.prompt {
-        out.push(field_name(kind, field)?.as_str().to_owned());
+        out.push(field_name(field)?.as_str().to_owned());
     }
     let mut seen = std::collections::BTreeSet::new();
     out.retain(|f| seen.insert(f.clone()));

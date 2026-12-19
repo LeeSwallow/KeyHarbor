@@ -5,8 +5,8 @@ description: Use when the task needs information only the user has and the vault
 
 # Asking for a secret
 
-1. `vault_request {kind, name, reason, origin?}`; `kind` is login, secret, env, card,
-   identity or address. Say plainly why you need it in `reason`; no secret in it.
+1. `vault_request {kind, name, reason, origin?}`; `kind` is login, secret, card,
+   identity, address or credential. Say plainly why you need it in `reason`; no secret in it.
 2. Tell the user to answer in a terminal: `keyharbor vault requests`, then
    `keyharbor vault fulfill <id>` (or `keyharbor vault decline <id>`).
 3. `vault_wait {request_id, timeout_seconds}` returns `fulfilled` with the item name and

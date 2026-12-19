@@ -36,7 +36,6 @@ struct ItemOut<'a> {
     kind: &'static str,
     origins: &'a [String],
     origin_binding: bool,
-    run_allowed: bool,
     expires_at: Option<String>,
     description: Option<&'a str>,
     field_descriptions: BTreeMap<&'a str, &'a str>,
@@ -59,9 +58,6 @@ struct ItemIn {
     kind: String,
     origins: Vec<String>,
     origin_binding: bool,
-    /// Absent in exports from before phase 3: the kind's default.
-    #[serde(default)]
-    run_allowed: Option<bool>,
     #[serde(default)]
     expires_at: Option<String>,
     #[serde(default)]
@@ -141,7 +137,6 @@ impl<'a> ItemOut<'a> {
             kind: s.kind.as_str(),
             origins: &s.origins,
             origin_binding: s.origin_binding,
-            run_allowed: s.run_allowed,
             expires_at: s.expires_at.map(|e| e.to_string()),
             description: s.description.as_deref(),
             field_descriptions: s
@@ -171,7 +166,12 @@ impl ItemIn {
     /// The item this export record describes, checked as any new item is; it is marked
     /// imported whatever its source was.
     fn into_new_item(self) -> Result<NewItem> {
-        let kind = ItemKind::parse(&self.kind).context("unknown item kind in export")?;
+        // An export from before R-52 may hold `env` items: they come in as `secret` items,
+        // their variables as fields the person named, as an opened vault converts them.
+        let kind = match self.kind.as_str() {
+            ItemKind::RETIRED_ENV => ItemKind::Secret,
+            kind => ItemKind::parse(kind).context("unknown item kind in export")?,
+        };
         let fields = self
             .fields
             .into_iter()
@@ -190,7 +190,6 @@ impl ItemIn {
             status: ItemStatus::parse(&self.status).context("unknown status in export")?,
             source: ItemSource::Import,
             details: ItemDetails {
-                run_allowed: self.run_allowed,
                 expiry: match self.expires_at.as_deref() {
                     Some(date) => ExpiryChoice::On(Expiry::parse(date)?),
                     None => ExpiryChoice::Never,
@@ -324,7 +323,7 @@ mod tests {
             &[("number", "4242"), ("cvc", "123")],
         ))
         .unwrap();
-        va.add(item("app", ItemKind::Env, &[("API_KEY", "k")]))
+        va.add(item("app", ItemKind::Secret, &[("API_KEY", "k")]))
             .unwrap();
         let out = va.export_age(pass("correct horse")).unwrap();
         let vb = init(&b);

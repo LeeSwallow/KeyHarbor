@@ -83,20 +83,6 @@ impl FieldName {
         }
         Ok(Self(value.to_owned()))
     }
-    /// Environment variable names: uppercase letters, digits, '_', not starting with a digit.
-    pub fn parse_env(value: &str) -> Result<Self, InvalidValue> {
-        let name = Self::parse(value)?;
-        let valid = value
-            .bytes()
-            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
-            && !value.as_bytes()[0].is_ascii_digit();
-        if !valid {
-            return Err(InvalidValue(
-                "environment variable names use A–Z, 0–9 and '_' and must not start with a digit",
-            ));
-        }
-        Ok(name)
-    }
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -135,8 +121,8 @@ mod tests {
         }
         let draft = ItemName::parse("myapp/db").unwrap().draft(1);
         assert_eq!(ItemName::parse(draft.as_str()), Ok(draft.clone()));
-        let refs = parse_secret_placeholders("{{secret:myapp/prod/db.password}}").unwrap();
-        assert_eq!(refs[0].item.as_str(), "myapp/prod/db");
+        let refs = parse_placeholders("{{secret:myapp/prod/db.password}}").unwrap();
+        assert_eq!(refs[0].item().as_str(), "myapp/prod/db");
     }
 
     #[test]
@@ -159,7 +145,7 @@ mod tests {
         ] {
             assert!(ItemName::parse(bad).is_err(), "{bad:?}");
         }
-        let refs = parse_secret_placeholders("{{secret:github~draft-2.password}}").unwrap();
-        assert_eq!(refs[0].item, draft);
+        let refs = parse_placeholders("{{secret:github~draft-2.password}}").unwrap();
+        assert_eq!(refs[0].item(), &draft);
     }
 }

@@ -42,9 +42,7 @@ impl From<&FieldSpec> for FormField {
 pub struct KindForm {
     pub kind: &'static str,
     pub domain: &'static str,
-    /// Empty for env items, whose variables the person names.
     pub fields: Vec<FormField>,
-    pub free_fields: bool,
     pub custom_fields: bool,
     /// The field the form can make up instead of taking (`KindSpec::generated`); `None` hides
     /// the "생성" box.
@@ -59,7 +57,6 @@ pub fn kinds() -> Vec<KindForm> {
             kind: spec.name,
             domain: spec.domain.as_str(),
             fields: spec.fields.iter().map(FormField::from).collect(),
-            free_fields: spec.free_fields,
             custom_fields: spec.custom_fields,
             generates: spec.generated,
         })
@@ -134,18 +131,18 @@ fn wiped(values: BTreeMap<String, String>) -> Typed {
         .collect()
 }
 
-fn fields(kind: ItemKind, values: Typed) -> Result<Vec<(FieldName, Zeroizing<String>)>> {
+fn fields(values: Typed) -> Result<Vec<(FieldName, Zeroizing<String>)>> {
     let mut out = Vec::new();
     for (name, value) in values {
         if !value.is_empty() {
-            out.push((kind.field_name(&name)?, value));
+            out.push((FieldName::parse(&name)?, value));
         }
     }
     Ok(out)
 }
 
-fn field_names(kind: ItemKind, names: &[String]) -> Result<Vec<FieldName>> {
-    names.iter().map(|n| Ok(kind.field_name(n)?)).collect()
+fn field_names(names: &[String]) -> Result<Vec<FieldName>> {
+    names.iter().map(|n| Ok(FieldName::parse(n)?)).collect()
 }
 
 fn origins(values: &[String]) -> Result<Vec<Origin>> {
@@ -161,7 +158,7 @@ pub fn add_item(ctx: &Ctx, form: NewItemForm) -> Result<Saved> {
     ctx.challenge(AuthScope::Edit)?;
     let kind = ItemKind::parse(&form.kind).ok_or_else(|| anyhow!("unknown kind"))?;
     let name = new_item_name(&form.name)?;
-    let mut values = fields(kind, typed)?;
+    let mut values = fields(typed)?;
     if form.generate_password {
         let field = kind
             .generated_field()
@@ -176,7 +173,7 @@ pub fn add_item(ctx: &Ctx, form: NewItemForm) -> Result<Saved> {
         bail!("an item needs at least one value");
     }
     // A plain field left empty is not stored, so it is not marked either.
-    let plain = field_names(kind, &form.plain)?
+    let plain = field_names(&form.plain)?
         .into_iter()
         .filter(|p| values.iter().any(|(f, _)| f == p))
         .collect();
@@ -222,18 +219,17 @@ pub fn edit_item(ctx: &Ctx, name: &str, form: ChangeForm, confirmed: bool) -> Re
     ctx.challenge(AuthScope::Edit)?;
     let name = item_name(name)?;
     let vault = ctx.vault()?;
-    let kind = vault
+    vault
         .item_use(&name)?
-        .ok_or_else(|| anyhow!("item not found"))?
-        .kind;
+        .ok_or_else(|| anyhow!("item not found"))?;
     // Moved, not cloned: `confirmed_by_dialog` runs the change once.
     let change = move || -> Result<ItemChange> {
         Ok(ItemChange {
-            set_fields: fields(kind, typed)?,
+            set_fields: fields(typed)?,
             origins: form.origins.as_deref().map(origins).transpose()?,
-            remove_fields: field_names(kind, &form.remove)?,
-            make_plain: field_names(kind, &form.plain)?,
-            make_secret: field_names(kind, &form.secret)?,
+            remove_fields: field_names(&form.remove)?,
+            make_plain: field_names(&form.plain)?,
+            make_secret: field_names(&form.secret)?,
             ..Default::default()
         })
     };

@@ -32,9 +32,6 @@ pub enum WeakeningOp {
         item: String,
         origins: Vec<String>,
     },
-    RunAllowed {
-        item: String,
-    },
     /// Letting agents type an item's one-time codes again (#206, R-48(3)).
     OtpAllowed {
         item: String,
@@ -78,7 +75,6 @@ impl fmt::Display for WeakeningOp {
             Self::OriginsAdded { item, origins } => {
                 write!(f, "adding {} to the origins of {item}", origins.join(", "))
             }
-            Self::RunAllowed { item } => write!(f, "letting keyharbor run inject {item}"),
             Self::OtpAllowed { item } => {
                 write!(f, "letting agents type the one-time codes of {item}")
             }
@@ -153,7 +149,7 @@ pub fn setting(key: &str, value: &str) -> Option<WeakeningOp> {
 
 impl Vault {
     /// What in `change` weakens the item's protection: turning origin binding off, adding an
-    /// origin, letting `keyharbor run` inject it, letting agents type its one-time codes again.
+    /// origin, letting agents type its one-time codes again.
     pub fn weakenings(&self, name: &ItemName, change: &ItemChange) -> Result<Vec<WeakeningOp>> {
         let current = self.item_use(name)?.context("item not found")?;
         let item = name.as_str().to_owned();
@@ -173,9 +169,6 @@ impl Vault {
                     origins: added,
                 });
             }
-        }
-        if change.run_allowed == Some(true) && !current.run_allowed {
-            out.push(WeakeningOp::RunAllowed { item: item.clone() });
         }
         if change.otp_allowed == Some(true) && !current.otp_allowed {
             out.push(WeakeningOp::OtpAllowed { item: item.clone() });
@@ -297,7 +290,6 @@ mod tests {
         let stricter = ItemChange {
             origins: Some(vec![]),
             origin_binding: Some(true),
-            run_allowed: Some(false),
             otp_allowed: Some(false),
             ..Default::default()
         };
@@ -316,7 +308,6 @@ mod tests {
         let wider = ItemChange {
             origins: Some(vec![github, gist]),
             origin_binding: Some(false),
-            run_allowed: Some(true),
             ..Default::default()
         };
         let shown: Vec<String> = v
@@ -330,7 +321,6 @@ mod tests {
             vec![
                 "turning origin binding off for github",
                 "adding https://gist.github.com to the origins of github",
-                "letting keyharbor run inject github",
             ]
         );
         v.edit(

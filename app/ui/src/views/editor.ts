@@ -1,6 +1,6 @@
 // The item forms (09 §9.4): a new item of a kind, or a change to one. Secret fields are
 // password inputs with nothing remembered; a change leaves empty fields as they are. Every kind
-// but env takes fields the person names, each secret unless marked 일반 (R-48); a new
+// takes fields the person names, each secret unless marked 일반 (R-48); a new
 // credential can start from a template's fields.
 
 import type { Item, KindForm, Template, TemplateField } from "../api.js";
@@ -77,11 +77,9 @@ function newItem(kinds: KindForm[], e: Extract<Editor, { mode: "new" }>, templat
     .join("");
   const fromTemplate = spec.kind === TEMPLATE_KIND;
   const rows = fromTemplate ? (templates.find((t) => t.name === e.template)?.fields ?? []) : [];
-  const inputs = spec.free_fields
-    ? `<label class="kh-field"><span class="kh-label">KEY=VALUE (한 줄에 하나)</span><textarea class="kh-textarea" name="__env" rows="5" ${quiet}></textarea></label>`
-    : (fromTemplate ? templatePicker(templates, e.template) : "") +
-      grouped(spec.kind, spec.fields.map((f) => f.name), (name) => field(name, secret.get(name) ?? true, HINTS[name])) +
-      (spec.custom_fields ? customFields("", rows) : "");
+  const inputs = (fromTemplate ? templatePicker(templates, e.template) : "") +
+    grouped(spec.kind, spec.fields.map((f) => f.name), (name) => field(name, secret.get(name) ?? true, HINTS[name])) +
+    (spec.custom_fields ? customFields("", rows) : "");
   const generate = spec.generates ? `<label><input type="checkbox" name="generate"> ${esc(fieldWord(spec.generates))} 생성</label>` : "";
   return `<form class="kh-dialog" data-editor="new" data-kind="${esc(spec.kind)}"><div class="body">
     <h2>새 항목</h2>
@@ -156,12 +154,6 @@ export function editorValues(data: FormData): EditorValues {
     if (name.startsWith("v:")) out.values[name.slice(2)] = value;
     if (name.startsWith("cn:")) customValue(data, name.slice(3), value.trim(), named, out);
     if (name.startsWith("rm:")) out.remove.push(name.slice(3));
-    if (name === "__env") {
-      for (const line of value.split("\n")) {
-        const eq = line.indexOf("=");
-        if (eq > 0) out.values[line.slice(0, eq).trim()] = line.slice(eq + 1);
-      }
-    }
   }
   ownMarks(data, out);
   out.origins = String(data.get("origins") ?? "").split("\n").map((o) => o.trim()).filter(Boolean);

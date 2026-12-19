@@ -5,7 +5,7 @@
 use crate::{Ctx, auth::AuthScope};
 use anyhow::{Result, anyhow};
 use keyharbor_core::template;
-use keyharbor_domain::vault::{CredentialTemplate, ItemKind, TemplateField, TemplateName};
+use keyharbor_domain::vault::{CredentialTemplate, FieldName, TemplateField, TemplateName};
 use serde::{Deserialize, Serialize};
 
 /// One field of a template, as the screen shows and sends it.
@@ -48,9 +48,7 @@ fn to_template(form: TemplateDto) -> Result<CredentialTemplate> {
         .into_iter()
         .map(|f| {
             Ok(TemplateField {
-                name: ItemKind::Credential
-                    .field_name(f.name.trim())
-                    .map_err(|e| anyhow!("{e}"))?,
+                name: FieldName::parse(f.name.trim()).map_err(|e| anyhow!("{e}"))?,
                 secret: f.secret,
             })
         })

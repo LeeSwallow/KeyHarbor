@@ -13,7 +13,7 @@ use keyharbor_domain::{
     tag::{Tag, tag_set},
     vault::{DRAFT_MARK, Description, Domain, FieldName, ItemName},
 };
-use keyharbor_vault::keys::KeyId;
+use keyharbor_vault::{keys::KeyId, meta::legacy_run_default};
 
 /// The fields marked not secret, sorted and unique; each must be a field the item has.
 fn plain_set<'a>(marked: impl Iterator<Item = &'a str>, present: &[&str]) -> Result<Vec<String>> {
@@ -55,9 +55,6 @@ fn field_descriptions<'a>(
 fn apply_meta(row: &mut ItemRow, change: &ItemChange, present: &[&str]) -> Result<()> {
     if let Some(binding) = change.origin_binding {
         row.origin_binding = binding;
-    }
-    if let Some(allowed) = change.run_allowed {
-        row.run_allowed = allowed;
     }
     if let Some(allowed) = change.otp_allowed {
         row.otp_allowed = allowed;
@@ -156,10 +153,7 @@ impl Vault {
             origin_binding: item
                 .origin_binding
                 .unwrap_or_else(|| item.kind.default_origin_binding()),
-            run_allowed: item
-                .details
-                .run_allowed
-                .unwrap_or_else(|| item.kind.default_run_allowed()),
+            legacy_run_allowed: legacy_run_default(item.kind.as_str()),
             expires_at: self.new_expiry(item.details.expiry)?.map(|e| e.to_string()),
             description: item
                 .details

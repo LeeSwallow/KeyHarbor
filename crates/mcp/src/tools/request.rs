@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 
 #[derive(Deserialize, schemars::JsonSchema)]
 struct RequestArgs {
-    /// login, secret, env, card, identity, address or credential.
+    /// login, secret, card, identity, address or credential.
     kind: String,
     /// Name for the new item (1–64 letters, digits, - or _).
     name: String,

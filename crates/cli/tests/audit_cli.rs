@@ -284,7 +284,7 @@ fn denials_are_grouped_by_cause_with_a_fix_and_no_values() {
     );
     c.ok(&["vault", "init"], None);
     c.ok(
-        &["vault", "add", "app", "--kind", "env", "--stdin"],
+        &["vault", "add", "app", "--kind", "secret", "--stdin"],
         Some(&serde_json::json!({ "API_KEY": secret }).to_string()),
     );
     c.ok(
@@ -300,15 +300,6 @@ fn denials_are_grouped_by_cause_with_a_fix_and_no_values() {
         ],
         None,
     );
-    for _ in 0..2 {
-        let out = c.run(
-            &["run", "--agent", "codex", "--env", "app", "--", "true"],
-            None,
-        );
-        assert!(!out.status.success());
-    }
-    let missing = c.run(&["run", "--env", "nope", "--", "true"], None);
-    assert!(!missing.status.success());
     let browser = c.tmp.path().join("browser");
     fs::write(&browser, FAKE_BROWSER).unwrap();
     fs::set_permissions(&browser, fs::Permissions::from_mode(0o700)).unwrap();
@@ -330,21 +321,9 @@ fn denials_are_grouped_by_cause_with_a_fix_and_no_values() {
             (parts.next().unwrap(), parts.next().unwrap())
         })
         .collect();
-    // Most frequent first; at equal counts, the more recent first.
-    assert_eq!(
-        heads,
-        [
-            ("policy", "2"),
-            ("awaiting-handoff", "1"),
-            ("not_found", "1")
-        ],
-        "{text}"
-    );
-    assert!(text.contains("  codex\t-\tapp\t-\t2\t"), "{text}");
-    assert!(
-        text.contains("  fix: keyharbor policy list, then keyharbor policy allow"),
-        "{text}"
-    );
+    // Without a browser the CLI has one way to stop: a handoff waiting for a person. The
+    // grouping and ordering of refusals is covered where they are made (core, guard).
+    assert_eq!(heads, [("awaiting-handoff", "1")], "{text}");
     assert!(text.contains("  fix: finish in the browser"), "{text}");
 
     let only_session = c.ok(&["audit", "--denials", "--session", &id], None);
@@ -354,10 +333,9 @@ fn denials_are_grouped_by_cause_with_a_fix_and_no_values() {
     );
     let recent = c.ok(&["audit", "--denials", "--since", "1h", "--json"], None);
     let groups: Value = serde_json::from_str(&recent).unwrap();
-    assert_eq!(groups[0]["reason"], "policy");
-    assert_eq!(groups[0]["count"], 2);
-    assert_eq!(groups[0]["rows"][0]["item_name"], "app");
-    assert!(groups[0]["fix"].as_str().unwrap().contains("policy allow"));
+    assert_eq!(groups[0]["reason"], "awaiting-handoff");
+    assert_eq!(groups[0]["count"], 1);
+    assert!(groups[0]["fix"].as_str().unwrap().contains("resume"));
 
     // A stopped session no longer waits for its handoff.
     c.ok(&["stop", &id], None);

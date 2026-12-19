@@ -16,7 +16,7 @@ const NAV = [
 
 const ITEMS = [
   { dom: "cred", icon: "key-round", title: "github", sub: "login · github.com", badge: ["active", "사용 중", "active"], selected: true },
-  { dom: "dev", icon: "braces", title: "openai", sub: "env · 2 keys", badge: ["expiring", "12일", "12 days"] },
+  { dom: "dev", icon: "braces", title: "openai", sub: "secret · platform.openai.com", badge: ["expiring", "12일", "12 days"] },
   { dom: "pay", icon: "credit-card", title: "visa-main", sub: "card · •••• 4242" },
   { dom: "personal", icon: "map-pin", title: "home", sub: "address" },
   { dom: "dev", icon: "key-square", title: "stripe-test", sub: "secret", badge: ["expired", "만료", "expired"] },

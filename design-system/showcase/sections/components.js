@@ -58,7 +58,7 @@ export const components = {
     <span class="kh-chip personal"><span class="kh-i" style="mask-image:url(icons/id-card.svg)"></span><t data-en="personal">개인 정보</t></span>
     <span class="kh-chip dev"><span class="kh-i" style="mask-image:url(icons/square-terminal.svg)"></span><t data-en="developer">개발자 비밀</t></span>
     <span class="kh-chip agent"><span class="dot"></span>claude-code</span>
-    <span class="kh-chip">env</span>
+    <span class="kh-chip">secret</span>
   </div>
   <div class="row">
     <span class="kh-badge active" data-en="active">사용 중</span>
@@ -95,7 +95,7 @@ export const components = {
   </div>
 </div>` },
     { title: ["빈 상태", "Empty state"], body: () => `
-<div class="kh-panel"><div class="kh-empty"><div class="art"><span class="kh-i xl" style="mask-image:url(icons/inbox.svg)"></span></div><h4 data-en="Nothing in the harbor yet">아직 항구가 비어 있습니다</h4><p style="margin:0" data-en="Add a login, or import a .env file. Values stay on this Mac.">로그인을 추가하거나 .env 파일을 가져오세요. 값은 이 Mac에만 남습니다.</p><div class="row"><button class="kh-btn primary"><span class="kh-i" style="mask-image:url(icons/plus.svg)"></span><t data-en="Add item">항목 추가</t></button><button class="kh-btn secondary"><span class="kh-i" style="mask-image:url(icons/upload.svg)"></span><t data-en="Import .env">.env 가져오기</t></button></div></div></div>` },
+<div class="kh-panel"><div class="kh-empty"><div class="art"><span class="kh-i xl" style="mask-image:url(icons/inbox.svg)"></span></div><h4 data-en="Nothing in the harbor yet">아직 항구가 비어 있습니다</h4><p style="margin:0" data-en="Add a login, or import your Chrome passwords. Values stay on this Mac.">로그인을 추가하거나 Chrome 비밀번호를 가져오세요. 값은 이 Mac에만 남습니다.</p><div class="row"><button class="kh-btn primary"><span class="kh-i" style="mask-image:url(icons/plus.svg)"></span><t data-en="Add item">항목 추가</t></button><button class="kh-btn secondary"><span class="kh-i" style="mask-image:url(icons/upload.svg)"></span><t data-en="Import from Chrome">Chrome에서 가져오기</t></button></div></div></div>` },
     { title: ["행", "Rows"], body: () => `
 <div class="grid wide">
   <div class="kh-panel" style="padding:var(--space-2)">
@@ -105,7 +105,7 @@ export const components = {
   </div>
   <div class="kh-panel" style="padding:0">
     <div class="kh-audit"><span class="t">14:02</span><span class="kh-chip agent"><span class="dot"></span>claude</span><span class="what">browser_type github.password</span><span class="kh-badge active">ok</span></div>
-    <div class="kh-audit"><span class="t">13:58</span><span class="kh-chip agent"><span class="dot"></span>codex</span><span class="what">run --env openai -- pytest</span><span class="kh-badge active">ok</span></div>
+    <div class="kh-audit"><span class="t">13:58</span><span class="kh-chip agent"><span class="dot"></span>codex</span><span class="what">browser_fill openai.value @ platform.openai.com</span><span class="kh-badge active">ok</span></div>
     <div class="kh-audit"><span class="t">13:40</span><span class="kh-chip agent"><span class="dot"></span>claude</span><span class="what">browser_type github.password @ gist-evil.io</span><span class="kh-badge denied">origin</span></div>
     <div class="kh-audit"><span class="t">13:12</span><span class="kh-chip">you</span><span class="what">vault edit github --origin +gist.github.com</span><span class="kh-badge neutral" data-en="confirmed">확인됨</span></div>
   </div>

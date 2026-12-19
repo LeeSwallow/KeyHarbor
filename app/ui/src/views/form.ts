@@ -26,10 +26,7 @@ function input(name: string, secret: boolean): string {
 }
 
 export function form(f: RequestForm): string {
-  const fields = f.free_fields
-    ? `<label class="kh-field"><span class="kh-label">KEY=VALUE (한 줄에 하나)</span>
-        <textarea class="kh-textarea" name="__env" rows="5" ${quiet}></textarea></label>`
-    : f.fields.map((x) => input(x.name, x.secret)).join("") + (f.custom_fields ? customFields() : "");
+  const fields = f.fields.map((x) => input(x.name, x.secret)).join("") + (f.custom_fields ? customFields() : "");
   return `<form class="kh-dialog secure" data-form="${esc(f.id)}">
     <div class="body"><h2>${esc(f.agent)}이(가) ${esc(kindWord(f.kind))} 정보를 요청합니다</h2>
     <div class="who"><div>이유: ${esc(f.reason)}${f.origin ? `<br>사이트: ${esc(f.origin)}` : ""}<br>저장할 이름: <strong>${esc(f.name)}</strong></div></div>
@@ -40,8 +37,7 @@ export function form(f: RequestForm): string {
   </form>`;
 }
 
-/// The values typed into a form: one per field, a row the person named, or KEY=VALUE lines for
-/// env items. A named row that repeats a field is left out rather than replace it.
+/// The values typed into a form: one per field, or a row the person named. A named row that repeats a field is left out rather than replace it.
 export function formValues(data: FormData): Record<string, string> {
   const values: Record<string, string> = {};
   for (const [name, value] of data.entries()) {
@@ -50,11 +46,6 @@ export function formValues(data: FormData): Record<string, string> {
       const field = value.trim();
       const typed = data.get(`cv:${name.slice(3)}`);
       if (field && typeof typed === "string" && typed && !data.has(field) && !(field in values)) values[field] = typed;
-    } else if (name === "__env") {
-      for (const line of value.split("\n")) {
-        const eq = line.indexOf("=");
-        if (eq > 0) values[line.slice(0, eq).trim()] = line.slice(eq + 1);
-      }
     } else {
       values[name] = value;
     }

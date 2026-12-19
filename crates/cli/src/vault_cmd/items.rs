@@ -36,9 +36,6 @@ pub struct AddArgs {
     origins: Vec<String>,
     #[arg(long)]
     no_origin_binding: bool,
-    /// Whether `keyharbor run` may inject the item (default: on for secret and env)
-    #[arg(long, value_enum)]
-    run_allowed: Option<Toggle>,
     /// Whether agents may type the login's one-time codes while agent_otp is on (default: on)
     #[arg(long, value_enum)]
     otp_allowed: Option<Toggle>,
@@ -72,9 +69,6 @@ pub struct EditArgs {
     clear_origins: bool,
     #[arg(long, value_enum)]
     origin_binding: Option<Toggle>,
-    /// Whether `keyharbor run` may inject the item
-    #[arg(long, value_enum)]
-    run_allowed: Option<Toggle>,
     /// Whether agents may type the login's one-time codes while agent_otp is on (on asks first)
     #[arg(long, value_enum)]
     otp_allowed: Option<Toggle>,
@@ -98,8 +92,8 @@ pub struct EditArgs {
     status: Option<ItemStatus>,
 }
 
-fn field_names(kind: ItemKind, values: &[String]) -> Result<Vec<FieldName>> {
-    values.iter().map(|f| field_name(kind, f)).collect()
+fn field_names(values: &[String]) -> Result<Vec<FieldName>> {
+    values.iter().map(|f| field_name(f)).collect()
 }
 
 fn tags(values: &[String]) -> Result<Vec<Tag>> {
@@ -125,9 +119,9 @@ fn template_fields(
 
 pub fn add(app: &App, args: &AddArgs) -> Result<()> {
     let (kind, name) = (args.kind, item_name(&args.name)?);
-    let (description, field_descriptions) = (args.about.item()?, args.about.new_fields(kind)?);
+    let (description, field_descriptions) = (args.about.item()?, args.about.new_fields()?);
     let (template_fields, template_plain) = template_fields(app, kind, args.template.as_deref())?;
-    let mut plain = field_names(kind, &args.plain)?;
+    let mut plain = field_names(&args.plain)?;
     plain.extend(template_plain.iter().cloned());
     let fill = Fill {
         kind_secrets: true,
@@ -151,7 +145,6 @@ pub fn add(app: &App, args: &AddArgs) -> Result<()> {
         },
         source: ItemSource::User,
         details: ItemDetails {
-            run_allowed: args.run_allowed.map(Toggle::on),
             expiry: args.expiry.for_new_item(app.clock())?,
             description: description.flatten(),
             field_descriptions,
@@ -171,10 +164,7 @@ pub fn edit(app: &App, args: &EditArgs) -> Result<()> {
     let vault = app.vault()?;
     let stored = stored_item(&vault, &name)?;
     let kind = stored.kind;
-    let (make_plain, make_secret) = (
-        field_names(kind, &args.plain)?,
-        field_names(kind, &args.secret)?,
-    );
+    let (make_plain, make_secret) = (field_names(&args.plain)?, field_names(&args.secret)?);
     // Plain after the change: a field the person names may then come from `--set` (R-48).
     let plain: Vec<FieldName> = stored
         .plain_values
@@ -196,13 +186,12 @@ pub fn edit(app: &App, args: &EditArgs) -> Result<()> {
     };
     let change = ItemChange {
         set_fields: collect_fields(kind, &args.input, fill)?,
-        remove_fields: field_names(kind, &args.unset)?,
+        remove_fields: field_names(&args.unset)?,
         origins: new_origins,
         origin_binding: args.origin_binding.map(Toggle::on),
-        run_allowed: args.run_allowed.map(Toggle::on),
         expiry: args.expiry.for_change(app.clock())?,
         description: args.about.item()?,
-        field_descriptions: args.about.fields(kind)?,
+        field_descriptions: args.about.fields()?,
         status: args.status,
         add_tags: tags(&args.tags)?,
         remove_tags: tags(&args.untag)?,
@@ -228,7 +217,7 @@ fn stored_item(vault: &Vault, name: &ItemName) -> Result<ItemSummary> {
 pub fn revert(app: &App, name: &str, fields: &[String]) -> Result<()> {
     let name = item_name(name)?;
     let vault = app.vault()?;
-    let fields = field_names(stored_item(&vault, &name)?.kind, fields)?;
+    let fields = field_names(fields)?;
     for field in vault.revert(&name, &fields)? {
         println!("reverted\t{}\t{field}", name.as_str());
     }

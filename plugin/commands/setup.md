@@ -1,6 +1,6 @@
 ---
 description: Check that KeyHarbor is installed and its vault is ready
-allowed-tools: Bash(keyharbor:*)
+allowed-tools: Bash(keyharbor status)
 ---
 
 Run `keyharbor status` and report the line it prints.

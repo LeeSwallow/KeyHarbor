@@ -9,7 +9,10 @@ use keyharbor_core::{
     request::{self, Answer},
     session,
 };
-use keyharbor_domain::{policy::LOCAL_AGENT, vault::common_value_warnings};
+use keyharbor_domain::{
+    policy::LOCAL_AGENT,
+    vault::{FieldName, common_value_warnings},
+};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use zeroize::Zeroizing;
@@ -24,8 +27,6 @@ pub struct RequestForm {
     pub origin: Option<String>,
     pub reason: String,
     pub fields: Vec<FormField>,
-    /// Free-form names (env items): the person names each variable.
-    pub free_fields: bool,
     pub custom_fields: bool,
 }
 
@@ -61,7 +62,6 @@ pub fn request_form(ctx: &Ctx, id: &str) -> Result<RequestForm> {
         origin: request.origin.map(|o| o.as_str().to_owned()),
         reason: request.reason.as_str().to_owned(),
         fields: spec.fields.iter().map(FormField::from).collect(),
-        free_fields: spec.free_fields,
         custom_fields: spec.custom_fields,
     })
 }
@@ -77,7 +77,7 @@ pub fn fulfill_request(ctx: &Ctx, id: &str, values: BTreeMap<String, String>) ->
         if value.is_empty() {
             continue;
         }
-        let field = request.kind.field_name(&name).map_err(|e| anyhow!("{e}"))?;
+        let field = FieldName::parse(&name).map_err(|e| anyhow!("{e}"))?;
         fields.push((field, value));
     }
     if fields.is_empty() {

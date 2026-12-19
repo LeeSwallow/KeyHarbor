@@ -9,7 +9,7 @@ const item = (name: string, kind: string, extra: Partial<Item> = {}): Item => ({
 });
 const items = [
   item("github", "login", { origins: ["https://github.com"] }),
-  item("myapp/prod/db", "env", { tags: ["prod"] }),
+  item("myapp/prod/db", "secret", { tags: ["prod"] }),
   item("vercel", "login", { status: "draft" }),
   item("visa", "card"),
 ];
@@ -33,7 +33,7 @@ describe("searching items", () => {
     const s = { ...initial, view: "items" as const, items };
     const html = render(s);
     expect(html).toContain('data-search');
-    for (const word of ["모두", "로그인", "환경 변수", "카드", "draft만"]) expect(html).toContain(`>${word}</button>`);
+    for (const word of ["모두", "로그인", "API 키", "카드", "draft만"]) expect(html).toContain(`>${word}</button>`);
     expect(html).not.toContain(">신원</button>");
     const none = render(search(s, { text: "zzz" }));
     expect(none).toContain("맞는 항목이 없습니다");
