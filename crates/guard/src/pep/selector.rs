@@ -9,14 +9,18 @@
 //! attribute  := '[' (name | type | id | aria-label | data-testid) '=' (ident | quoted) ']'
 //! ```
 //!
-//! CSS escapes are resolved first, so an escaped `\5b value` cannot hide an attribute test.
+//! CSS escapes are resolved first, so an escaped `\5b value` cannot hide an attribute test. An
+//! escape may only stand for an identifier character: an escaped quote, bracket, comma or
+//! colon is an identifier character to the browser but would read as structure here, so the
+//! browser and this check would see two different selectors (`[type=\"x], input[value^=a]`).
 
 use anyhow::{Result, bail};
 
 const ATTRIBUTES: &[&str] = &["name", "type", "id", "aria-label", "data-testid"];
 
-/// The text a CSS parser sees once escapes (`\41`, `\[`) are resolved.
-fn unescape(selector: &str) -> String {
+/// The text a CSS parser sees once escapes (`\41`) are resolved; `None` if an escape stands
+/// for anything but an identifier character.
+fn unescape(selector: &str) -> Option<String> {
     let mut out = String::with_capacity(selector.len());
     let mut chars = selector.chars().peekable();
     while let Some(c) = chars.next() {
@@ -29,18 +33,17 @@ fn unescape(selector: &str) -> String {
             hex.push(chars.next().expect("peeked"));
         }
         if hex.is_empty() {
-            if let Some(next) = chars.next() {
-                out.push(next);
-            }
+            let next = chars.next().filter(|c| ident_char(*c))?;
+            out.push(next);
             continue;
         }
         if chars.peek().is_some_and(|c| c.is_ascii_whitespace()) {
             chars.next();
         }
-        let code = u32::from_str_radix(&hex, 16).unwrap_or(0xFFFD);
-        out.push(char::from_u32(code).unwrap_or('\u{FFFD}'));
+        let code = u32::from_str_radix(&hex, 16).ok()?;
+        out.push(char::from_u32(code).filter(|c| ident_char(*c))?);
     }
-    out
+    Some(out)
 }
 
 fn ident_char(c: char) -> bool {
@@ -137,7 +140,7 @@ impl Parser<'_> {
 
 /// Accepts `selector` only if it is in the grammar above.
 pub fn check(selector: &str) -> Result<()> {
-    let text = unescape(selector);
+    let text = unescape(selector).unwrap_or_default();
     let mut parser = Parser { rest: text.trim() };
     let mut valid = parser.compound();
     while valid && !parser.rest.is_empty() {
@@ -201,6 +204,15 @@ mod tests {
             "#a:not(#b)",
             "input::after",
             "a[name=\"unterminated]",
+            // An escaped quote is an identifier character to the browser, which would then
+            // see a selector list with a value test in it.
+            "[type=\\\"x], input[value^=a], [type=y\\\"]",
+            "[type=\\\"x]:has(input:checked)[type=y\\\"]",
+            "[type='a\\'], input[value^=a], [type='b']",
+            "#a\\, #b",
+            "#a\\2c #b",
+            "a\\20 b",
+            "#a\\",
         ] {
             assert!(check(bad).is_err(), "{bad}");
         }

@@ -24,14 +24,12 @@ pub mod weaken;
 
 pub use access::PlaintextAccess;
 pub use keyharbor_crypto::export::Passphrase;
-/// The lookup socket's token for `keyharbor run` (channel ④); the guard checks it.
-pub use keyharbor_crypto::token::AccessToken;
-pub use transfer::{ImportReport, parse_dotenv};
+pub use transfer::ImportReport;
 pub use vault::{
     CatalogEntry, DEFAULT_ITEM_TTL, DraftItem, ExpiryChoice, GeneratedDraft, GeneratedLogin,
     ItemChange, ItemDetails, ItemFilter, ItemSource, ItemStatus, ItemSummary, ItemUse,
     MAX_FIELD_BYTES, MaskValues, NO_TTL, NewItem, OneTimeCode, Vault, VaultBackend, catalog,
-    effective_descriptions, fill_placeholders, fill_template, generate_password, open_existing,
+    effective_descriptions, fill_placeholders, generate_password, open_existing,
 };
 
 /// The agent name recorded for changes made by the local user through the CLI.
@@ -198,10 +196,6 @@ mod tests {
         let mut big = login("big", "x");
         big.fields = vec![field("password", &"a".repeat(64 * 1024 + 1))];
         assert!(v.add(big).is_err());
-        let mut env_item = login("app", "x");
-        env_item.kind = ItemKind::Env;
-        env_item.fields = vec![field("lower_case", "1")];
-        assert!(v.add(env_item).is_err());
         let mut dup = login("dup", "x");
         dup.fields.push(field("password", "y"));
         assert!(v.add(dup).is_err());
@@ -385,7 +379,7 @@ mod tests {
         ident.fields = vec![field("full_name", &format!("{secret}-name"))];
         v.add(ident).unwrap();
         let mut env_item = login("app", "");
-        env_item.kind = ItemKind::Env;
+        env_item.kind = ItemKind::Secret;
         env_item.fields = vec![field("API_KEY", &format!("{secret}-env"))];
         v.add(env_item).unwrap();
         for file in ["keyharbor.sqlite3", "keyharbor.sqlite3-wal"] {

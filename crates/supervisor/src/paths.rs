@@ -36,8 +36,9 @@ pub fn shots_dir(data: &Path) -> PathBuf {
     run_dir(data).join("shots")
 }
 
-/// Creates `path` as a 0700 directory, or accepts an existing real directory.
-/// A symbolic link or a file in its place is an error, and nothing is replaced.
+/// Creates `path` as a 0700 directory, or accepts an existing real directory, closing it to
+/// group and others if it was open to them. A symbolic link or a file in its place is an
+/// error, and nothing is replaced.
 pub fn private_dir(path: &Path) -> Result<()> {
     let mut builder = fs::DirBuilder::new();
     #[cfg(unix)]
@@ -50,11 +51,19 @@ pub fn private_dir(path: &Path) -> Result<()> {
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => (),
         Err(error) => return Err(error.into()),
     }
-    if !fs::symlink_metadata(path)?.is_dir() {
+    let metadata = fs::symlink_metadata(path)?;
+    if !metadata.is_dir() {
         bail!(
             "{} must be a directory and not a symbolic link",
             path.display()
         );
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if metadata.permissions().mode() & 0o077 != 0 {
+            fs::set_permissions(path, fs::Permissions::from_mode(0o700))?;
+        }
     }
     Ok(())
 }
@@ -90,6 +99,13 @@ mod tests {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                fs::metadata(&dir).unwrap().permissions().mode() & 0o777,
+                0o700
+            );
+            // A directory someone opened up is closed again.
+            fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+            private_dir(&dir).unwrap();
             assert_eq!(
                 fs::metadata(&dir).unwrap().permissions().mode() & 0o777,
                 0o700

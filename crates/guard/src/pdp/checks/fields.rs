@@ -1,7 +1,7 @@
 //! The named fields must exist, and each must suit the element it goes into (C1: a password
 //! only into a password input).
 
-use super::{Check, Target, UseContext};
+use super::{Check, UseContext};
 use keyharbor_domain::{denial::DenialReason, vault::InputKind};
 
 pub struct Exist;
@@ -24,10 +24,7 @@ pub struct SuitTheElement;
 
 impl Check for SuitTheElement {
     fn check(&self, ctx: &UseContext<'_>) -> Result<(), DenialReason> {
-        let Target::Browser(to) = ctx.to else {
-            return Ok(());
-        };
-        let Some(element) = to.element else {
+        let Some(element) = ctx.to.element else {
             return Ok(());
         };
         let password_only = ctx.fields.iter().any(|field| {

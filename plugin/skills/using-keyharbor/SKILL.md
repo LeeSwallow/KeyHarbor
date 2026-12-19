@@ -1,6 +1,6 @@
 ---
 name: using-keyharbor
-description: Use when a task needs a website login, a password, an API key, an .env file, a card or address, or a browser session the user is signed in to. Maps the KeyHarbor MCP tools and CLI commands to the other keyharbor skills, and sets the rules for secret values.
+description: Use when a task needs a website login, a password, an API key typed into a site, a card or address, or a browser session the user is signed in to. Maps the KeyHarbor MCP tools and CLI commands to the other keyharbor skills, and sets the rules for secret values.
 ---
 
 # Using KeyHarbor
@@ -15,7 +15,6 @@ turned agent codes on; `vault_list` says so in `otp`. If it is off, hand the cod
 | see what the vault holds (names, kinds, sites, placeholders, tags) | `vault_list` |
 | a browser signed in to a site | logging-in-to-a-site |
 | a new account | signing-up-for-a-site |
-| an API key or `.env` for a shell command | using-env-secrets (`keyharbor run`) |
 | a CAPTCHA, 2FA, terms or payment confirmed | handing-off-to-the-user |
 | a card, address or password the vault lacks | asking-for-a-secret |
 

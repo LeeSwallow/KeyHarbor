@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { Item } from "../src/api.js";
 import { alone, asking, closeForm, edit, go, hide, initial, openForm, select, show, warned } from "../src/state.js";
 import { editorValues } from "../src/views/editor.js";
-import { formValues } from "../src/views/form.js";
 import { esc, render } from "../src/view.js";
 import { handOffWord } from "../src/words.js";
 
@@ -63,7 +62,7 @@ describe("rendering", () => {
 describe("the secure input form", () => {
   const form = {
     id: "r1", agent: "codex", kind: "card", name: "visa", origin: "https://shop.example", reason: "checkout",
-    fields: [{ name: "number", secret: true }, { name: "holder", secret: false }], free_fields: false, custom_fields: false,
+    fields: [{ name: "number", secret: true }, { name: "holder", secret: false }], custom_fields: false,
   };
 
   it("in its own window shows only the form, and says so when the request is gone", () => {
@@ -94,11 +93,6 @@ describe("the secure input form", () => {
     expect(render(go(opened, "home"))).not.toContain('data-form="r1"');
   });
 
-  it("reads KEY=VALUE lines for env items", () => {
-    const data = new FormData();
-    data.set("__env", "API_KEY=sk-1\nPORT=8081\nnot a line");
-    expect(formValues(data)).toEqual({ API_KEY: "sk-1", PORT: "8081" });
-  });
 });
 
 describe("weakening changes", () => {
@@ -133,8 +127,8 @@ describe("copying and sessions", () => {
 
 describe("the item forms", () => {
   const kinds = [
-    { kind: "login", domain: "credentials", fields: [{ name: "username", secret: false }, { name: "password", secret: true }], free_fields: false, custom_fields: false, generates: "password" },
-    { kind: "env", domain: "developer", fields: [], free_fields: true, custom_fields: false, generates: null },
+    { kind: "login", domain: "credentials", fields: [{ name: "username", secret: false }, { name: "password", secret: true }], custom_fields: false, generates: "password" },
+    { kind: "secret", domain: "developer", fields: [{ name: "value", secret: true }], custom_fields: true, generates: null },
   ];
 
   it("offer the kind's fields, password inputs for secrets, and generation for logins", () => {
@@ -142,9 +136,9 @@ describe("the item forms", () => {
     expect(html).toMatch(/name="v:password" type="password"/);
     expect(html).toMatch(/name="v:username" type="text"/);
     expect(html).toContain('name="generate"');
-    const env = render(edit({ ...withItems, kinds }, { mode: "new", kind: "env" }));
-    expect(env).toContain('name="__env"');
-    expect(env).not.toContain('name="generate"');
+    const key = render(edit({ ...withItems, kinds }, { mode: "new", kind: "secret" }));
+    expect(key).toMatch(/name="v:value" type="password"/);
+    expect(key).not.toContain('name="generate"');
   });
 
   it("edit an item with its sites filled in and no value", () => {
@@ -182,7 +176,7 @@ describe("what Rust decides, the window only shows", () => {
   });
 
   it("offers generation only for the field a kind names", () => {
-    const kinds = [{ kind: "secret", domain: "developer", fields: [{ name: "value", secret: true }], free_fields: false, custom_fields: false, generates: "value" }];
+    const kinds = [{ kind: "secret", domain: "developer", fields: [{ name: "value", secret: true }], custom_fields: false, generates: "value" }];
     expect(render(edit({ ...initial, view: "items", kinds }, { mode: "new", kind: "secret" }))).toContain("값 생성");
   });
 });

@@ -52,8 +52,6 @@ pub enum VaultCmd {
         #[arg(long)]
         tag: Option<String>,
     },
-    /// Import a .env file as an env item
-    ImportEnv { name: String, path: PathBuf },
     /// Import a Chrome password export (CSV): one login per row, named chrome/<site>
     ImportChrome { path: PathBuf },
     /// Write an age-encrypted export (passphrase protected)
@@ -122,7 +120,6 @@ pub fn run(app: &App, command: VaultCmd) -> Result<()> {
         VaultCmd::Request(command) => requests::run(app, command),
         VaultCmd::Draft(command) => drafts::run(app, command),
         VaultCmd::Template(command) => templates::run(app, command),
-        VaultCmd::ImportEnv { name, path } => files::import_env(app, &name, &path),
         VaultCmd::ImportChrome { path } => files::import_chrome(app, &path),
         VaultCmd::Export {
             path,

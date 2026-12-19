@@ -6,8 +6,7 @@ use crate::PlaintextAccess;
 use anyhow::{Context, Result, anyhow};
 use keyharbor_crypto::otp::OtpSeed;
 use keyharbor_domain::vault::{
-    Domain, FieldName, ItemKind, ItemName, Placeholder, PlaceholderRef, parse_secret_placeholders,
-    placeholder_spans,
+    Domain, FieldName, ItemKind, ItemName, Placeholder, PlaceholderRef, placeholder_spans,
 };
 use keyharbor_vault::record::{FieldAd, open_field};
 use zeroize::Zeroizing;
@@ -138,20 +137,6 @@ pub struct OneTimeCode {
     pub period: u64,
 }
 
-/// Replaces every `{{secret:item.field}}` in `template` with `resolve(reference)`. A
-/// `{{otp:item}}` fails the whole template: this is the path of `keyharbor run`, which never
-/// takes a one-time code.
-pub fn fill_template(
-    template: &str,
-    mut resolve: impl FnMut(&PlaceholderRef) -> Result<Zeroizing<String>>,
-) -> Result<Zeroizing<String>> {
-    parse_secret_placeholders(template)?;
-    fill_placeholders(template, |found| match found {
-        Placeholder::Secret(reference) => resolve(reference),
-        Placeholder::Otp(_) => unreachable!("refused above"),
-    })
-}
-
 /// Replaces every placeholder of either namespace in `template` with `resolve(placeholder)`.
 /// The result is allocated once at its final size, so no partial copy is left behind.
 pub fn fill_placeholders(
@@ -187,24 +172,26 @@ mod tests {
         let e = env();
         let v = init(&e);
         v.add(login("github", "KH-SYNTH-pw")).unwrap();
-        let out = fill_template(
+        let secret = |found: &Placeholder| match found {
+            Placeholder::Secret(reference) => v.resolve(reference),
+            Placeholder::Otp(_) => anyhow::bail!("no code here"),
+        };
+        let out = fill_placeholders(
             "u={{secret:github.username}}&p={{secret:github.password}}!",
-            |r| v.resolve(r),
+            secret,
         )
         .unwrap();
         assert_eq!(&*out, "u=me@x.com&p=KH-SYNTH-pw!");
-        assert_eq!(&*fill_template("plain", |r| v.resolve(r)).unwrap(), "plain");
+        assert_eq!(&*fill_placeholders("plain", secret).unwrap(), "plain");
         let mut seen = Vec::new();
-        fill_template("{{secret:a.b}}{{secret:c.d}}", |r| {
-            seen.push(r.clone());
+        fill_placeholders("{{secret:a.b}}{{otp:c}}", |found| {
+            seen.push(found.item().clone());
             Ok(Zeroizing::new(String::new()))
         })
         .unwrap();
-        assert_eq!(seen, vec![pref("a", "b"), pref("c", "d")]);
-        assert!(fill_template("{{secret:github.note}}", |r| v.resolve(r)).is_err());
-        assert!(fill_template("{{secret:github}}", |r| v.resolve(r)).is_err());
-        // `keyharbor run`'s path never takes a one-time code.
-        assert!(fill_template("{{otp:github}}", |r| v.resolve(r)).is_err());
+        assert_eq!(seen, vec![pref("a", "b").item, pref("c", "d").item]);
+        assert!(fill_placeholders("{{secret:github.note}}", secret).is_err());
+        assert!(fill_placeholders("{{secret:github}}", secret).is_err());
     }
 
     /// RFC 6238's SHA-1 seed, in base32.

@@ -50,12 +50,13 @@ impl Vault {
         Ok(out)
     }
 
-    /// The signed view of a stored row: its metadata in the domain the row is stored in.
-    fn meta<'a>(
+    /// The signed view of a stored row: its metadata in the domain the row is stored in,
+    /// under the kind name `kind` (the row's own, or the one it is being verified as).
+    pub(crate) fn meta<'a>(
         &'a self,
         row: &'a ItemRow,
         domain: Domain,
-        kind: ItemKind,
+        kind: &'a str,
         name: &'a ItemName,
         origins: &'a [Origin],
     ) -> ItemMeta<'a> {
@@ -69,7 +70,7 @@ impl Vault {
             origins,
             status: &row.status,
             updated_at: &row.updated_at,
-            run_allowed: row.run_allowed,
+            legacy_run_allowed: row.legacy_run_allowed,
             expires_at: row.expires_at.as_deref(),
             description: row.description.as_deref(),
             field_descriptions: &row.field_descriptions,
@@ -90,7 +91,7 @@ impl Vault {
         let domain = Domain::from_byte(row.domain).unwrap_or_else(|| kind.domain());
         meta_mac(
             self.keys.mac(),
-            &self.meta(row, domain, kind, name, origins),
+            &self.meta(row, domain, kind.as_str(), name, origins),
         )
         .to_vec()
     }
@@ -150,7 +151,7 @@ impl Vault {
             .collect::<Result<Vec<_>>>()?;
         verify_meta_mac(
             keys.mac(),
-            &self.meta(row, domain, kind, &name, &origins),
+            &self.meta(row, domain, kind.as_str(), &name, &origins),
             &row.meta_mac,
         )
         .map_err(vault_err)?;

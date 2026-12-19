@@ -1,6 +1,6 @@
 //! Placeholders: how agents name a value without seeing it. `{{secret:<item>.<field>}}` names a
 //! stored field; `{{otp:<item>}}` names the one-time code the item's seed gives at the moment
-//! it is typed (#206). Only a page receives a code; `keyharbor run` takes secrets only.
+//! it is typed (#206). Only a page receives a value or a code.
 
 use super::{FieldName, InvalidValue, ItemName};
 use std::{fmt, ops::Range};
@@ -115,27 +115,26 @@ pub fn parse_placeholders(text: &str) -> Result<Vec<Placeholder>, InvalidValue> 
         .collect())
 }
 
-/// The `{{secret:…}}` references in `text`, for paths a one-time code never takes
-/// (`keyharbor run`, files, the clipboard): an `{{otp:…}}` fails the whole text.
-pub fn parse_secret_placeholders(text: &str) -> Result<Vec<PlaceholderRef>, InvalidValue> {
-    parse_placeholders(text)?
-        .into_iter()
-        .map(|found| match found {
-            Placeholder::Secret(reference) => Ok(reference),
-            Placeholder::Otp(_) => Err(InvalidValue(
-                "a one-time code ({{otp:item}}) is typed only into a browser page",
-            )),
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use crate::vault::*;
+
+    /// The `{{secret:…}}` references in `text`.
+    fn secrets(text: &str) -> Vec<PlaceholderRef> {
+        parse_placeholders(text)
+            .unwrap()
+            .into_iter()
+            .filter_map(|found| match found {
+                Placeholder::Secret(reference) => Some(reference),
+                Placeholder::Otp(_) => None,
+            })
+            .collect()
+    }
+
     #[test]
     fn placeholders_display_as_they_parse() {
         let text = "u={{secret:github.username}}";
-        let refs = parse_secret_placeholders(text).unwrap();
+        let refs = secrets(text);
         assert_eq!(refs[0].to_string(), "{{secret:github.username}}");
         assert_eq!(placeholder("github", "username"), refs[0].to_string());
         assert!(has_placeholder(text) && !has_placeholder("{secret:x.y}"));
@@ -146,10 +145,7 @@ mod tests {
     }
     #[test]
     fn placeholders_parse_and_reject_malformed() {
-        let refs = parse_secret_placeholders(
-            "id={{secret:github.username}} pw={{secret:github.password}}",
-        )
-        .unwrap();
+        let refs = secrets("id={{secret:github.username}} pw={{secret:github.password}}");
         assert_eq!(refs.len(), 2);
         assert_eq!(refs[1].item.as_str(), "github");
         assert_eq!(refs[1].field.as_str(), "password");
@@ -184,13 +180,5 @@ mod tests {
         );
         assert!(matches!(spans[0].1, Placeholder::Otp(_)));
         assert!(matches!(spans[1].1, Placeholder::Secret(_)));
-    }
-    #[test]
-    fn secret_only_paths_refuse_a_one_time_code() {
-        let error = parse_secret_placeholders("{{secret:a.b}} {{otp:a}}").unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            "a one-time code ({{otp:item}}) is typed only into a browser page"
-        );
     }
 }

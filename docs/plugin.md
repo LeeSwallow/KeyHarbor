@@ -1,6 +1,6 @@
 # Claude Code · Codex 플러그인
 
-KeyHarbor를 Claude Code나 Codex 플러그인으로 설치하면 MCP 서버가 등록되고, 에이전트가 로그인·가입·`.env`·인계 흐름을 스킬로 배웁니다. 플러그인은 `keyharbor` 바이너리를 부르기만 하므로 먼저 [소스에서 빌드](../README.md#소스에서-빌드)해 PATH에 두어야 합니다.
+KeyHarbor를 Claude Code나 Codex 플러그인으로 설치하면 MCP 서버가 등록되고, 에이전트가 로그인·가입·인계 흐름을 스킬로 배웁니다. 플러그인은 `keyharbor` 바이너리를 부르기만 하므로 먼저 [소스에서 빌드](../README.md#소스에서-빌드)해 PATH에 두어야 합니다.
 
 ## 설치
 
@@ -23,7 +23,7 @@ codex mcp add keyharbor -- keyharbor mcp --agent codex
 ```mermaid
 flowchart LR
   P["plugin/"] --> M[".mcp.json<br/>keyharbor mcp --agent claude-code"]
-  P --> S["skills/ (6)"]
+  P --> S["skills/ (5)"]
   P --> R["rules/secrets.md"]
   P --> C["commands/<br/>setup · status"]
   P --> H["hooks/ → scripts/session-start.sh<br/>keyharbor status 한 줄"]
@@ -34,9 +34,10 @@ flowchart LR
 | `using-keyharbor` | 로그인·비밀·브라우저 세션이 필요할 때의 입구, 도구 지도 |
 | `logging-in-to-a-site` | 금고에 있는 로그인으로 사이트에 들어갈 때 |
 | `signing-up-for-a-site` | 새 계정이 필요할 때 (`vault_generate`, 로그인 기록으로 확정) |
-| `using-env-secrets` | 셸 명령에 API 키·`.env`·키 파일이 필요할 때 (`keyharbor run`) |
 | `handing-off-to-the-user` | CAPTCHA·2FA·약관·결제 확인 |
 | `asking-for-a-secret` | 금고에 없는 카드·주소·비밀번호 (`vault_request`) |
+
+셸 명령에 값을 주는 스킬은 없습니다(`using-env-secrets`는 R-52로 없앴습니다). `rules/secrets.md`가 에이전트에게 KeyHarbor는 값을 페이지에만 넣고, 셸 명령에 필요한 값은 사용자가 준다고 알립니다. 슬래시 명령은 실제로 돌리는 `keyharbor` 하위 명령만 허용합니다.
 
 세션 시작 훅은 `keyharbor`가 없으면 아무것도 출력하지 않습니다(컨텍스트 비용 0). 있으면 `keyharbor status`의 개수만 한 줄로 알립니다. 금고 준비 여부, 열린 세션, 기다리는 요청, draft 수이고, 이름이나 값은 없습니다.
 

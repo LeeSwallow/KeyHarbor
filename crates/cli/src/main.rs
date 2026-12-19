@@ -9,7 +9,6 @@ mod audit_cmd;
 mod browser_cmd;
 mod compose;
 mod policy_cmd;
-mod run_cmd;
 mod session_cmd;
 mod settings_cmd;
 mod status_cmd;
@@ -43,7 +42,7 @@ enum Command {
     Mcp(McpArgs),
     /// Manage the local encrypted vault
     #[command(subcommand)]
-    Vault(vault_cmd::VaultCmd),
+    Vault(Box<vault_cmd::VaultCmd>),
     /// Limit what each agent may use (default: everything allowed)
     #[command(subcommand)]
     Policy(policy_cmd::PolicyCmd),
@@ -61,8 +60,6 @@ enum Command {
     /// Hand sites over from your own browser (Native Messaging host)
     #[command(subcommand)]
     Browser(browser_cmd::BrowserCmd),
-    /// Run a command with env items injected; its output is masked
-    Run(run_cmd::RunArgs),
 }
 
 #[derive(Args)]
@@ -103,8 +100,8 @@ fn data_dir(given: Option<PathBuf>) -> Result<PathBuf> {
     }
 }
 
-/// No core dumps of this process (it holds vault values while it runs `run`, resolves
-/// placeholders as a session supervisor, or reads secret input; 07 §7.10).
+/// No core dumps of this process (it resolves placeholders as a session supervisor or reads
+/// secret input; 07 §7.10).
 fn disable_core_dumps() -> std::io::Result<()> {
     let none = libc::rlimit {
         rlim_cur: 0,
@@ -131,17 +128,13 @@ fn dispatch(app: &App, command: Command) -> Result<()> {
         Command::Supervise(command) => session_cmd::supervise(app, command),
         Command::Status => status_cmd::run(app),
         Command::Mcp(args) => serve_mcp(app, args),
-        Command::Vault(command) => vault_cmd::run(app, command),
+        Command::Vault(command) => vault_cmd::run(app, *command),
         Command::Policy(command) => policy_cmd::run(&*app.store()?, command),
         Command::Audit(args) => audit_cmd::run(app, args),
         Command::Settings(command) => settings_cmd::run(&*app.store()?, command),
         Command::Site(command) => site::run(app, command),
         Command::Grant(command) => grant::run(app, command),
         Command::Browser(command) => browser_cmd::run(app, command),
-        Command::Run(args) => {
-            let code = run_cmd::run(app, args)?;
-            std::process::exit(code)
-        }
     }
 }
 

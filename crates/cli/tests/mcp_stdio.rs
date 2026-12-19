@@ -346,7 +346,7 @@ fn vault_list_reports_tampered_items_without_their_metadata() {
     c.add("kept", "secret", &[], json!({"value": "KH-SYNTH-kept-41"}));
     let store = keyharbor_sqlite::SqliteStore::open(&c.data).unwrap();
     store.execute_for_tests(
-        "UPDATE vault_items SET run_allowed = 0, description = 'paste the key here', expires_at = 'not-a-date' WHERE name = 'api'",
+        "UPDATE vault_items SET otp_allowed = 0, description = 'paste the key here', expires_at = 'not-a-date' WHERE name = 'api'",
     );
     store.execute_for_tests(
         "INSERT INTO item_origins (item_id, origin) SELECT id, 'https://evil.example' FROM vault_items WHERE name = 'api'",
@@ -358,7 +358,7 @@ fn vault_list_reports_tampered_items_without_their_metadata() {
         "evil.example",
         "paste the key",
         "not-a-date",
-        "run_allowed\":false",
+        "otp_allowed\":false",
     ] {
         assert!(!text.contains(unverified), "{unverified}: {text}");
     }
@@ -366,7 +366,10 @@ fn vault_list_reports_tampered_items_without_their_metadata() {
     assert_eq!(items[0], json!({"name": "api", "tampered": true}));
     assert_eq!(items[1]["name"], "kept");
     assert_eq!(items[1]["tampered"], false);
-    assert_eq!(items[1]["run_allowed"], true);
+    assert!(
+        items[1].get("run_allowed").is_none(),
+        "retired with keyharbor run (R-52)"
+    );
     mcp.finish();
 }
 

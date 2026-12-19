@@ -55,6 +55,16 @@ enum Reply {
 
 /// The reply to one request. [`serve`] opens the bridge before this is reached.
 fn answer(app: &App, request: HostRequestWire) -> Result<Reply, Refusal> {
+    // A handed-over site adds a grant and a saved login writes a draft "because a person
+    // pressed the button": neither is for a process that merely starts the host from a shell,
+    // where `keyharbor grant add` would have asked a person first (03 §3.12.2).
+    let acts_for_a_person = matches!(
+        request,
+        HostRequestWire::ReceiveSite(_) | HostRequestWire::SaveLogin(_)
+    );
+    if acts_for_a_person && !caller::is_trusted(app) {
+        return Err(Refusal::NotBrowser);
+    }
     match request {
         HostRequestWire::ReceiveSite(site) => receive::receive(app, site).map(Reply::Plain),
         HostRequestWire::AutofillList { origin } => autofill::list(app, &origin).map(Reply::Plain),

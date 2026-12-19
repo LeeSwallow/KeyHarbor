@@ -52,7 +52,7 @@ mod tests {
     fn app_env(plain: &[&str]) -> NewItem {
         NewItem {
             name: ItemName::parse("app").unwrap(),
-            kind: ItemKind::Env,
+            kind: ItemKind::Secret,
             fields: vec![field("API_KEY", "key-SECRET-1234"), field("PORT", "8081")],
             origins: vec![],
             origin_binding: None,

@@ -14,7 +14,7 @@ export const NO_AUTH = "none";
 export const authWord = word({ [NO_AUTH]: "인증 없음" });
 
 export const kindWord = word({
-  login: "로그인", secret: "API 키", env: "환경 변수", card: "카드", identity: "신원", address: "주소",
+  login: "로그인", secret: "API 키", card: "카드", identity: "신원", address: "주소",
   credential: "자격 증명",
 });
 
@@ -22,7 +22,6 @@ export const kindWord = word({
 export const kindLook: Record<string, { domain: string; icon: string }> = {
   login: { domain: "cred", icon: "key" },
   secret: { domain: "dev", icon: "braces" },
-  env: { domain: "dev", icon: "square-terminal" },
   card: { domain: "pay", icon: "credit-card" },
   identity: { domain: "personal", icon: "id-card" },
   address: { domain: "personal", icon: "map-pin" },

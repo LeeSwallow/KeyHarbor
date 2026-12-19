@@ -87,7 +87,8 @@ fn a_put_never_replaces_an_existing_item_and_returns_no_value() {
         json!({"name": "github~draft-9", "kind": "login", "fields": {"password": "x"}}),
         json!({"name": "x", "kind": "nope", "fields": {"password": "x"}}),
         json!({"name": "x", "kind": "login", "fields": {}}),
-        // Every kind but env takes fields the agent names (R-48); a bad name is still refused.
+        // Every kind takes fields the agent names (R-48); a bad name is still refused, and
+        // so is the retired env kind (R-52).
         json!({"name": "x", "kind": "login", "fields": {"p-in": "x"}}),
         json!({"name": "x", "kind": "env", "fields": {"pin": "x"}}),
         json!({"name": "x", "kind": "login", "fields": {"password": "x"}, "origins": ["github.com"]}),

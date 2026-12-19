@@ -26,7 +26,7 @@
 
 ## 소개
 
-에이전트에게 로그인을 맡기려면 비밀번호를 대화에 붙여 넣거나 `.env`를 통째로 보여 줘야 했습니다. 그러면 값이 모델의 문맥과 기록에 남습니다. KeyHarbor는 값을 **내 Mac의 금고**에 두고, 에이전트에게는 `{{secret:github.password}}` 같은 이름(placeholder)만 줍니다. 에이전트가 그 이름으로 입력하면 KeyHarbor가 **등록된 사이트의 입력칸에서만** 진짜 값으로 바꿔 넣고, 에이전트가 받는 결과에서는 값을 다시 이름으로 가립니다.
+에이전트에게 로그인을 맡기려면 비밀번호를 대화에 붙여 넣어야 했습니다. 그러면 값이 모델의 문맥과 기록에 남습니다. KeyHarbor는 값을 **내 Mac의 금고**에 두고, 에이전트에게는 `{{secret:github.password}}` 같은 이름(placeholder)만 줍니다. 에이전트가 그 이름으로 입력하면 KeyHarbor가 **등록된 사이트의 입력칸에서만** 진짜 값으로 바꿔 넣고, 에이전트가 받는 결과에서는 값을 다시 이름으로 가립니다.
 
 ```mermaid
 flowchart LR
@@ -39,7 +39,7 @@ flowchart LR
 
 외부 금고도, 클라우드 계정도 필요 없는 무료 오픈소스입니다.
 
-> **상태: v0.3.1 (macOS).** 금고 CLI, 브라우저 세션 MCP 도구, 치환·마스킹·정책·사용 기록, `keyharbor run`, Claude Code·Codex 플러그인, 관리 앱, 사람용 자동 완성(확장), ego lite 브라우저 지원이 들어 있습니다([로드맵](ROADMAP.md)).
+> **상태: v0.3.1 (macOS).** 금고 CLI, 브라우저 세션 MCP 도구, 치환·마스킹·정책·사용 기록, Claude Code·Codex 플러그인, 관리 앱, 사람용 자동 완성(확장), ego lite 브라우저 지원이 들어 있습니다([로드맵](ROADMAP.md)). 다음 릴리스부터 값은 브라우저 페이지에만 들어갑니다: `keyharbor run`과 `.env` 가져오기는 없어집니다([변경 기록](CHANGELOG.md)).
 
 ## 설치
 
@@ -135,7 +135,7 @@ sequenceDiagram
 
 - 평문을 다루는 코드는 `keyharbor-guard` 한 곳에 있습니다. 에이전트가 쓰는 표면(MCP, CLI)에는 값을 보여 주는 도구나 명령이 없습니다.
 - 브라우저는 세션마다 따로 있는 Chrome 프로필이고, 감독 프로세스가 CDP를 소유합니다. 에이전트는 raw CDP를 받지 않습니다(사람이 켤 때만).
-- API 키와 `.env`는 `keyharbor run --env myapp -- npm test`처럼 **자식 프로세스에만** 넣고, 그 출력에서 값을 가립니다.
+- 값이 가는 곳은 브라우저 페이지뿐입니다. API 키(`secret`)도 그 서비스 콘솔처럼 항목에 등록한 사이트의 입력칸에만 들어갑니다. 셸 명령이나 환경 변수로는 값을 주지 않습니다.
 
 ### 금고는 이렇게 기록된다
 
@@ -162,15 +162,14 @@ sequenceDiagram
 
 ```sh
 keyharbor vault list --prefix myapp/ --tag prod          # 이름·종류·사이트만 (값은 보이지 않음)
-keyharbor vault import-env myapp ./.env                  # .env 변수 묶음
+keyharbor vault add openai --kind secret --origin https://platform.openai.com
+                                                         # API 키: 값은 숨은 입력으로, 그 사이트 입력칸에만
 keyharbor vault template add bank --field second_password --field member_no --plain member_no
 keyharbor vault add hana --kind credential --template bank --origin https://bank.example
                                                          # 틀의 비밀 필드는 숨은 입력으로, 일반 필드는 목록에 보임
 keyharbor vault edit github --field recovery_code        # 어떤 항목에든 필드를 직접 붙임 (숨은 입력)
 keyharbor vault mv github work/github                    # 이름 바꾸기·옮기기
 keyharbor vault export ~/keyharbor-backup.age            # age 형식 암호화 백업
-keyharbor run --env myapp -- npm test                    # 자식에만 변수 주입, 출력의 값은 가려짐
-keyharbor run --allow 'myapp/dev/*' -- python app.py     # 실행 중 keyring.get_password()로 이름으로 묻기
 keyharbor policy deny --agent codex --resource domain --target payment
 keyharbor grant add <세션 id> https://github.com --ttl 8h # 이 세션이 열 수 있는 사이트
 keyharbor receive <세션 id> --origin https://github.com  # 사람이 사이트를 넘길 때까지 기다림
@@ -191,7 +190,7 @@ keyharbor browser install-host                           # 확장과 연결 (평
 - **세션이 값 넣기를 멈추면 사람이 다시 허용합니다.** 요청에 금고 값이 세 번 들어오거나 입력 중 페이지가 포커스를 옮기면 그 세션은 치환을 멈추고 관리 앱이 알립니다. 페이지가 정상이면 세션 카드의 [다시 허용]이나 `keyharbor unlock`으로 풉니다. 에이전트는 풀 수 없고, 푼 것은 사용 기록에 남습니다.
 - **Mac이나 Keychain 항목을 잃으면 금고도 잃습니다.** 복구 서비스는 없습니다. `vault export` 백업과 그 비밀번호를 따로 보관하세요.
 - 서명하지 않은 빌드라서 업데이트 후 macOS가 Keychain 접근을 다시 물을 수 있습니다. "항상 허용"을 누르면 됩니다.
-- `keyharbor run`의 자식 프로세스는 값을 평문으로 갖습니다. 그 프로세스가 값을 밖으로 보내는 것은 막지 못하고, 출력만 가립니다. 실행 중 이름으로 묻는 socket([Python keyring 백엔드](integrations/python-keyring/README.md))은 `run`이 도는 동안 그 토큰을 아는 같은 사용자 프로세스도 쓸 수 있습니다.
+- **셸 명령에는 값을 주지 않습니다.** `keyharbor run`과 `.env` 가져오기는 없앴습니다. 예전 금고의 `env` 항목은 금고를 열 때 `secret` 항목으로 바뀌고, 변수는 직접 붙인 필드로 남습니다.
 - 항목 이름·사이트 같은 메타데이터는 평문입니다. 이름에 비밀을 넣지 마세요. 데이터 위치는 `--data-dir`이나 `KEYHARBOR_HOME`으로 바꿉니다.
 
 ## 자주 묻는 질문

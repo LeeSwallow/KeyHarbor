@@ -5,7 +5,6 @@
 //!   after policy, item status and [`pep::origin`] checks; [`pep::mask`] turns every vault
 //!   value in outgoing text back into its placeholder.
 //! - [`audit`] — what the guard records (never a value).
-//! - [`run`] — the checks, substitution and masker of `keyharbor run`.
 //! - [`describe`] — descriptions must not hold vault values.
 //! - [`items`] — adding and changing items in the safe order (values, then weakening).
 //! - [`session`] — which policy actions each session operation needs.
@@ -28,7 +27,6 @@ pub mod items;
 pub mod pdp;
 pub mod pep;
 mod person;
-pub mod run;
 pub mod session;
 #[cfg(test)]
 mod test_support;

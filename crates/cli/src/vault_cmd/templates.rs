@@ -44,7 +44,6 @@ pub fn for_new_item(app: &App, kind: ItemKind, name: &str) -> Result<CredentialT
 }
 
 fn build(name: &str, fields: &[String], plain: &[String]) -> Result<CredentialTemplate> {
-    let kind = ItemKind::Credential;
     if let Some(stray) = plain.iter().find(|p| !fields.contains(p)) {
         bail!("--plain {stray} is not one of the template's --field names");
     }
@@ -52,7 +51,7 @@ fn build(name: &str, fields: &[String], plain: &[String]) -> Result<CredentialTe
         .iter()
         .map(|f| {
             Ok(TemplateField {
-                name: field_name(kind, f)?,
+                name: field_name(f)?,
                 secret: !plain.contains(f),
             })
         })

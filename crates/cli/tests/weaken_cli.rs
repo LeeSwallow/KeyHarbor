@@ -1,5 +1,4 @@
-//! Operations that weaken a protection need a person at a terminal (R-35), and `keyharbor
-//! run` injects only items that allow it (R-35, R-36).
+//! Operations that weaken a protection need a person at a terminal (R-35).
 #![cfg(unix)]
 
 mod common;
@@ -125,7 +124,6 @@ fn weakening_operations_are_refused_without_a_terminal() {
             "--origin",
             "https://evil.example",
         ],
-        &["vault", "edit", "github", "--run-allowed", "on"],
         &[
             "policy",
             "allow",
@@ -171,7 +169,6 @@ fn weakening_operations_are_refused_without_a_terminal() {
         &["vault", "edit", "github", "--origin", "https://github.com"],
         None,
     );
-    c.ok(&["vault", "edit", "github", "--run-allowed", "off"], None);
     c.ok(
         &["policy", "deny", "--agent", "*", "--resource", "raw_cdp"],
         None,
@@ -213,7 +210,7 @@ fn a_person_at_the_terminal_can_confirm_or_decline() {
             "github",
             "--origin-binding",
             "off",
-            "--run-allowed",
+            "--otp-allowed",
             "on",
         ],
         "yes",
@@ -222,83 +219,19 @@ fn a_person_at_the_terminal_can_confirm_or_decline() {
     assert!(
         confirmed
             .output
-            .contains("turning origin binding off for github; letting keyharbor run inject github"),
+            .contains("turning origin binding off for github"),
         "{}",
         confirmed.output
     );
     assert_eq!(c.item("github")["origin_binding"], false);
-    assert_eq!(c.item("github")["run_allowed"], true);
 }
 
 #[test]
-fn run_injects_only_items_that_allow_it() {
-    let c = Cli::new();
-    let (key, token, name) = (c.synth("key"), c.synth("token"), c.synth("name"));
-    c.ok(
-        &["vault", "add", "openai", "--kind", "env", "--stdin"],
-        Some(&json!({"OPENAI_API_KEY": key}).to_string()),
-    );
-    c.ok(
-        &["vault", "add", "api", "--kind", "secret", "--stdin"],
-        Some(&json!({"value": token}).to_string()),
-    );
-    c.ok(
-        &["vault", "add", "me", "--kind", "identity", "--stdin"],
-        Some(&json!({"full_name": name}).to_string()),
-    );
-    // Defaults (R-36): env and secret items may be injected, the others may not.
-    assert_eq!(c.item("openai")["run_allowed"], true);
-    assert_eq!(c.item("api")["run_allowed"], true);
-    assert_eq!(c.item("me")["run_allowed"], false);
-    let out = c.run(
-        &[
-            "run",
-            "--env",
-            "openai",
-            "--",
-            "sh",
-            "-c",
-            "echo \"$OPENAI_API_KEY\"",
-        ],
-        None,
-    );
-    assert!(out.status.success());
-    assert_eq!(
-        String::from_utf8_lossy(&out.stdout),
-        "{{secret:openai.OPENAI_API_KEY}}\n"
-    );
-    std::fs::write(c.tmp.path().join("api.env"), "TOKEN={{secret:api.value}}\n").unwrap();
-    c.ok(&["run", "--env-file", "api.env", "--", "true"], None);
-
-    std::fs::write(
-        c.tmp.path().join("me.env"),
-        "NAME={{secret:me.full_name}}\n",
-    )
-    .unwrap();
-    let marker = c.tmp.path().join("ran");
-    let touch = format!("touch {}", marker.display());
-    let error = c.refused(&["run", "--env-file", "me.env", "--", "sh", "-c", &touch]);
-    assert!(error.contains("denied: me (run-not-allowed)"), "{error}");
-    c.ok(&["vault", "edit", "openai", "--run-allowed", "off"], None);
-    let error = c.refused(&["run", "--env", "openai", "--", "sh", "-c", &touch]);
-    assert!(
-        error.contains("denied: openai (run-not-allowed)"),
-        "{error}"
-    );
-    assert!(!marker.exists());
-    let audit = c.ok(&["audit", "--json"], None);
-    assert!(audit.contains("\"result\":\"run-not-allowed\""), "{audit}");
-    for secret in [&key, &token, &name] {
-        assert!(!audit.contains(secret.as_str()));
-    }
-}
-
-#[test]
-fn secret_and_env_items_live_in_the_developer_domain() {
+fn secret_items_live_in_the_developer_domain() {
     let c = Cli::new();
     let key = c.synth("key");
     c.ok(
-        &["vault", "add", "openai", "--kind", "env", "--stdin"],
+        &["vault", "add", "openai", "--kind", "secret", "--stdin"],
         Some(&json!({"OPENAI_API_KEY": key}).to_string()),
     );
     c.ok(
@@ -307,61 +240,13 @@ fn secret_and_env_items_live_in_the_developer_domain() {
     );
     assert_eq!(c.item("openai")["domain"], "developer");
     assert_eq!(c.item("api")["domain"], "developer");
-    // A domain rule covers them; credentials rules no longer do.
-    c.ok(
-        &[
-            "policy",
-            "deny",
-            "--agent",
-            "codex",
-            "--resource",
-            "domain",
-            "--target",
-            "credentials",
-        ],
-        None,
-    );
-    c.ok(
-        &["run", "--agent", "codex", "--env", "openai", "--", "true"],
-        None,
-    );
-    c.ok(
-        &[
-            "policy",
-            "deny",
-            "--agent",
-            "codex",
-            "--resource",
-            "domain",
-            "--target",
-            "developer",
-        ],
-        None,
-    );
-    let error = c.refused(&["run", "--agent", "codex", "--env", "openai", "--", "true"]);
-    assert!(error.contains("denied: openai (policy)"), "{error}");
-    // Its key rotates like the others and the values survive.
+    // Its key rotates like the others, and the items still verify afterwards.
     assert_eq!(
         c.ok(&["vault", "rotate-domain", "developer"], None),
         "rotated\tdeveloper\n"
     );
-    // The masker still recognizes the value, so it decrypted to the same text.
-    let out = c.run(
-        &[
-            "run",
-            "--env",
-            "openai",
-            "--",
-            "sh",
-            "-c",
-            "echo \"$OPENAI_API_KEY\"",
-        ],
-        None,
-    );
-    assert_eq!(
-        String::from_utf8_lossy(&out.stdout),
-        "{{secret:openai.OPENAI_API_KEY}}\n"
-    );
+    assert_eq!(c.item("openai")["tampered"], false);
+    assert_eq!(c.item("api")["fields"], json!(["value"]));
 }
 
 /// One-time codes (#206, R-48(3)): seeds are checked without echoing them, agents' codes are off

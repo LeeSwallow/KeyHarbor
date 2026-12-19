@@ -13,7 +13,7 @@
 ## 결정
 
 1. **헥사고날(Ports & Adapters) + Clean Architecture 의존 규칙.** 포트(trait)는 `keyharbor-domain::ports`에 둔다: `VaultStore`, `RotationLock`, `SessionStore`, `PolicyStore`, `AuditStore`, `SettingsStore`, `KeyStore`, `BrowserPort`, `PageInput`, `FrameInspector`, `SessionRuntime`, `StoreFactory`, `Clock`. 어댑터(sqlite, keystore, broker, supervisor)가 구현하고, core는 포트만 쓰며, 바이너리의 composition root 한 곳(`cli/src/compose.rs`)이 조립한다. 표면(CLI 명령, MCP 도구)은 저장소를 열지도 저장소 포트를 부르지도 않고 core·guard 유스케이스만 부른다. MCP 서버는 의존을 생성자로 받는다.
-2. **보안 계층 `keyharbor-guard`.** PDP(`pdp::decide`)와 PEP(`pep::substitute`, `pep::mask`, `pep::origin`), `audit`, `run`을 모은다.
+2. **보안 계층 `keyharbor-guard`.** PDP(`pdp::decide`)와 PEP(`pep::substitute`, `pep::mask`, `pep::origin`), `audit`, `run`을 모은다. (`run`은 `keyharbor run`과 함께 R-52로 없앴다. 검사 사슬은 `BROWSER` 하나다.)
 3. **데코레이터 `GuardedBrowser`.** `BrowserPort`를 구현하며 raw 브라우저를 감싼다. 입력의 placeholder는 PEP를 거쳐서만 풀리고, 결과와 오류는 정확히 한 번 마스킹된다. raw CDP 어댑터(`keyharbor-broker::CdpBrowser`)에는 감독자 crate(`keyharbor-supervisor`)만 의존하고, 감독자는 제어 요청을 이것에만 넘기므로 제어 요청이 브라우저에 닿는 길은 이것 하나다(#11, J-74).
 4. **Capability `PlaintextAccess`.** `Vault::resolve`·`Vault::mask_values`가 요구한다. core가 guard를 알 수 없으므로 생성자는 숨긴 `pub`이고, 호출 위치(guard, core의 age 내보내기, 테스트)를 `scripts/check-layers.sh`가 제한한다.
 5. **영속성은 Diesel 2.3**(동기, `sqlite` + `returning_clauses_for_sqlite_3_35`, `diesel_migrations` 내장 마이그레이션, `libsqlite3-sys` bundled). rusqlite는 워크스페이스에서 없앤다(libsqlite3-sys는 하나만 링크된다). Repository/Data Mapper로 저장 형태(models)와 도메인 타입을 분리한다.

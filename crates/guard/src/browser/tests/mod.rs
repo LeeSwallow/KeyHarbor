@@ -47,6 +47,9 @@ struct Fake {
     /// The focused node; inserting text moves the focus to `focus_after_insert`.
     focused: u64,
     focus_after_insert: Option<u64>,
+    /// Where the frame is once text went in, if the page moved it.
+    origin_after_insert: Option<&'static str>,
+    inserted: bool,
     /// Whether navigations have settled, and the page's navigation count; clearing an
     /// element adds `navigate_on_clear` to it (page code that navigates).
     settled: bool,
@@ -55,6 +58,9 @@ struct Fake {
     /// The sign-in inputs `login_fields` reports.
     login: LoginFields,
     pressed: Vec<String>,
+    /// Whether pressing a key fails, and every element that was emptied, in order.
+    press_fails: bool,
+    cleared: Vec<u64>,
     /// The `<select>` options `(value, label)` and what `select_option` was asked for.
     options: Vec<(String, String)>,
     asked: Vec<Choice>,
@@ -77,6 +83,8 @@ impl Default for Fake {
             hidden: BTreeSet::new(),
             focused: 7,
             focus_after_insert: None,
+            origin_after_insert: None,
+            inserted: false,
             settled: true,
             epoch: 0,
             navigate_on_clear: 0,
@@ -85,6 +93,8 @@ impl Default for Fake {
                 password: Some(7),
             },
             pressed: Vec::new(),
+            press_fails: false,
+            cleared: Vec::new(),
             options: Vec::new(),
             asked: Vec::new(),
             uploaded: Vec::new(),
@@ -115,6 +125,9 @@ impl BrowserPort for Fake {
         Ok(FillOutcome::default())
     }
     async fn press(&mut self, key: &str) -> Result<Value> {
+        if self.press_fails {
+            anyhow::bail!("the page is gone");
+        }
         self.pressed.push(key.to_owned());
         Ok(json!({}))
     }
@@ -138,15 +151,21 @@ impl PageInput for Fake {
     async fn page(&mut self) -> Result<Page> {
         Ok(Page("p".into()))
     }
-    async fn focus_element(&mut self, _: &Page, _: &Target) -> Result<u64> {
-        Ok(7)
+    async fn focus_element(&mut self, _: &Page, target: &Target) -> Result<u64> {
+        // A target by node takes the focus; anything else is the default input.
+        if let Target::Ref(node) = target {
+            self.focused = *node;
+        }
+        Ok(self.focused)
     }
-    async fn clear_element(&mut self, _: &Page, _: u64) -> Result<()> {
+    async fn clear_element(&mut self, _: &Page, node: u64) -> Result<()> {
+        self.cleared.push(node);
         self.epoch += self.navigate_on_clear;
         Ok(())
     }
     async fn insert_text(&mut self, _: &Page, text: &str) -> Result<()> {
         self.typed.push(text.to_owned());
+        self.inserted = true;
         if let Some(node) = self.focus_after_insert {
             self.focused = node;
         }
@@ -198,7 +217,8 @@ impl FrameInspector for Fake {
         })
     }
     async fn frame_origin(&mut self, _: &Page, _: &str) -> Option<Origin> {
-        Origin::parse("https://github.com").ok()
+        let moved = self.origin_after_insert.filter(|_| self.inserted);
+        Origin::parse(moved.unwrap_or("https://github.com")).ok()
     }
     async fn element(&mut self, _: &Page, _: u64) -> Result<Element> {
         Ok(self.element.clone())

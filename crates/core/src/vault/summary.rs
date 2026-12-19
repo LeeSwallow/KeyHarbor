@@ -16,7 +16,6 @@ pub struct ItemUse {
     pub kind: ItemKind,
     pub domain: Domain,
     pub origin_binding: bool,
-    pub run_allowed: bool,
     /// The item's own switch for one-time codes (`agent_otp` is the vault-wide one).
     pub otp_allowed: bool,
     pub expires_at: Option<Expiry>,
@@ -125,7 +124,6 @@ impl Vault {
             fields,
             origins: row.origins,
             origin_binding: row.origin_binding,
-            run_allowed: row.run_allowed,
             otp_allowed: row.otp_allowed,
             expires_at,
             expired,
@@ -157,7 +155,6 @@ impl Vault {
             kind,
             domain: kind.domain(),
             origin_binding: row.origin_binding,
-            run_allowed: row.run_allowed,
             otp_allowed: row.otp_allowed,
             expires_at: expiry(&row)?,
             expired: is_expired(&row, self.clock.today())?,

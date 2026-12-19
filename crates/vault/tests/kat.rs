@@ -72,7 +72,7 @@ const META_V5_HEX: &str = "ab7262eac2abe9a2057a85adada7e6597ea9b1766be6587b3eeef
 /// §7.6.3 metadata MAC: v5 bytes are stable, and items signed with v1–v4 still verify.
 #[test]
 fn meta_macs_are_stable() {
-    use keyharbor_domain::vault::{ItemKind, ItemName, Origin};
+    use keyharbor_domain::vault::{ItemName, Origin};
     use keyharbor_vault::meta::{ItemMeta, meta_mac, verify_meta_mac};
     let keys = KeySet::derive(
         &SecretKey::from_bytes([0x11; 32]),
@@ -85,13 +85,13 @@ fn meta_macs_are_stable() {
         vault: &vault,
         item: &[0x55; 16],
         domain: Domain::Credentials,
-        kind: ItemKind::Login,
+        kind: "login",
         name: &name,
         origin_binding: true,
         origins: &origins,
         status: "active",
         updated_at: "2026-10-28T00:00:00Z",
-        run_allowed: false,
+        legacy_run_allowed: false,
         expires_at: None,
         description: None,
         field_descriptions: &[],
@@ -104,7 +104,7 @@ fn meta_macs_are_stable() {
         .collect();
     assert!(verify_meta_mac(keys.mac(), &meta, &v1).is_ok());
     let described = [("password".to_owned(), "web".to_owned())];
-    meta.run_allowed = true;
+    meta.legacy_run_allowed = true;
     meta.expires_at = Some("2027-01-31");
     meta.description = Some("work");
     meta.field_descriptions = &described;

@@ -18,7 +18,7 @@ pub use drafts::{DraftItem, GeneratedDraft, GeneratedLogin, generate_password};
 pub use item::{
     ExpiryChoice, ItemChange, ItemDetails, ItemSource, ItemStatus, ItemSummary, NewItem,
 };
-pub use resolve::{OneTimeCode, fill_placeholders, fill_template};
+pub use resolve::{OneTimeCode, fill_placeholders};
 pub use summary::{CatalogEntry, ItemFilter, ItemUse, catalog, effective_descriptions};
 
 use anyhow::{Context, Result, bail};
@@ -85,9 +85,6 @@ pub(super) fn check_fields(
                 name.as_str(),
                 kind.as_str()
             )
-        }
-        if kind.spec().free_fields {
-            FieldName::parse_env(name.as_str())?;
         }
         if value.len() > MAX_FIELD_BYTES {
             bail!("field {} exceeds {} bytes", name.as_str(), MAX_FIELD_BYTES);
@@ -239,9 +236,5 @@ mod custom_field_tests {
                 .fields
                 .contains(&"second_password".to_owned())
         );
-        let err = vault
-            .add(item(ItemKind::Env, &[("school", "x")]))
-            .unwrap_err();
-        assert!(err.to_string().contains("environment variable"), "{err}");
     }
 }

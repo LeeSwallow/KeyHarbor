@@ -1,7 +1,6 @@
-//! Where an item's values may go (`pep::origin`): the frame's origin in a browser, never a
-//! process for origin-bound items.
+//! Where an item's values may go (`pep::origin`): the frame's origin in a browser.
 
-use super::{Check, Target, UseContext};
+use super::{Check, UseContext};
 use crate::pep::origin;
 use keyharbor_domain::denial::DenialReason;
 
@@ -9,9 +8,7 @@ pub struct BrowserOrigin;
 
 impl Check for BrowserOrigin {
     fn check(&self, ctx: &UseContext<'_>) -> Result<(), DenialReason> {
-        let Target::Browser(to) = ctx.to else {
-            return Ok(());
-        };
+        let to = ctx.to;
         let info = ctx.info;
         origin::allows_browser(
             info.kind.needs_origin_for_browser(),
@@ -19,17 +16,5 @@ impl Check for BrowserOrigin {
             &info.origins,
             to.frame,
         )
-    }
-}
-
-pub struct ProcessOrigin;
-
-impl Check for ProcessOrigin {
-    fn check(&self, ctx: &UseContext<'_>) -> Result<(), DenialReason> {
-        if origin::allows_process(ctx.info.origin_binding) {
-            Ok(())
-        } else {
-            Err(DenialReason::Origin)
-        }
     }
 }

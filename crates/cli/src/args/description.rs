@@ -3,7 +3,7 @@
 
 use anyhow::{Context, Result, anyhow, bail};
 use clap::Args;
-use keyharbor_domain::vault::{Description, FieldName, ItemKind};
+use keyharbor_domain::vault::{Description, FieldName};
 
 #[derive(Args)]
 pub struct DescriptionArgs {
@@ -38,14 +38,14 @@ impl DescriptionArgs {
     }
 
     /// Each field with its new description, `None` to go back to the default.
-    pub fn fields(&self, kind: ItemKind) -> Result<Vec<(FieldName, Option<Description>)>> {
+    pub fn fields(&self) -> Result<Vec<(FieldName, Option<Description>)>> {
         self.fields
             .iter()
             .map(|pair| {
                 let (field, text) = pair
                     .split_once('=')
                     .context("--field-description expects FIELD=TEXT")?;
-                let field = kind.field_name(field).map_err(|e| anyhow!("{e}"))?;
+                let field = FieldName::parse(field).map_err(|e| anyhow!("{e}"))?;
                 let text = (!text.trim().is_empty())
                     .then(|| parse_description(text))
                     .transpose()?;
@@ -55,8 +55,8 @@ impl DescriptionArgs {
     }
 
     /// Field descriptions for a new item, where removing one means nothing.
-    pub fn new_fields(&self, kind: ItemKind) -> Result<Vec<(FieldName, Description)>> {
-        self.fields(kind)?
+    pub fn new_fields(&self) -> Result<Vec<(FieldName, Description)>> {
+        self.fields()?
             .into_iter()
             .map(|(field, text)| match text {
                 Some(text) => Ok((field, text)),

@@ -54,10 +54,10 @@ struct Generate {
 struct Put {
     /// Item name (1–64 letters, digits, - or _). A taken name gets a draft named <name>~draft-N.
     name: String,
-    /// login, secret, env, card, identity, address or credential.
+    /// login, secret, card, identity, address or credential.
     kind: String,
     /// Field name → value, e.g. {"value": "..."} for a key you just created. Besides its own
-    /// fields every kind but env takes fields you name (e.g. "member_no"); those are secret.
+    /// fields every kind takes fields you name (e.g. "member_no"); those are secret.
     fields: BTreeMap<String, String>,
     /// Origins the item is for, e.g. ["https://github.com"].
     #[serde(default)]
@@ -147,7 +147,6 @@ fn summary_json(item: &ItemSummary, agent_otp: bool) -> Value {
         "origins": item.origins,
         "origin_binding": item.origin_binding,
         "description": item.description,
-        "run_allowed": item.run_allowed,
         "otp": otp_json(item, agent_otp),
         "expires_at": item.expires_at.map(|e| e.to_string()),
         "expired": item.expired,

@@ -7,7 +7,6 @@
 mod common_value;
 mod description;
 mod item;
-pub mod item_pattern;
 mod kind;
 mod name;
 mod origin;
@@ -21,14 +20,13 @@ pub use common_value::{
 };
 pub use description::Description;
 pub use item::{ItemSource, ItemStatus};
-pub use kind::{CUSTOM_FIELD, FREE_FIELD, FieldSpec, InputKind, ItemKind, KINDS, KindSpec};
+pub use kind::{CUSTOM_FIELD, FieldSpec, InputKind, ItemKind, KINDS, KindSpec};
 pub use name::{DRAFT_MARK, FieldName, ItemName};
 pub use origin::Origin;
 pub(crate) use origin::is_https_or_local_http;
 pub use placeholder::{
     OTP_PLACEHOLDER_OPEN, PLACEHOLDER_CLOSE, PLACEHOLDER_OPEN, Placeholder, PlaceholderRef,
-    has_placeholder, otp_placeholder, parse_placeholders, parse_secret_placeholders, placeholder,
-    placeholder_spans,
+    has_placeholder, otp_placeholder, parse_placeholders, placeholder, placeholder_spans,
 };
 pub use template::{CredentialTemplate, TemplateField, TemplateName};
 
@@ -49,8 +47,8 @@ pub enum Domain {
     Credentials,
     Payment,
     Personal,
-    /// API keys and environment variables (`secret`, `env`): injected into processes and
-    /// tools (R-40).
+    /// API keys and tokens typed into a site's console (`secret`), in their own domain so a
+    /// policy can keep an agent away from them alone (R-40).
     Developer,
 }
 impl Domain {

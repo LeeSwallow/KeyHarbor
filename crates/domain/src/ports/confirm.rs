@@ -1,5 +1,5 @@
 //! A person confirming an operation that weakens a protection (R-35): turning origin binding
-//! off, adding origins, letting `keyharbor run` use an item, allowing in a policy, turning the
+//! off, adding origins, allowing in a policy, turning the
 //! usage record off. The CLI asks at the terminal; the admin app has its own dialog.
 
 /// What the person answered.

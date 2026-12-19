@@ -1,12 +1,16 @@
 //! `browser_login` (R-39): finds the page's username and password inputs and fills the
 //! login item's values into them through the same checked path as `fill` — focus, origin,
 //! policy, expiry, field kind, navigation — so it opens no new way for a value to leave.
-//! Nothing is typed unless every field the item needs was found.
+//! Nothing is typed unless every field the item needs was found, and a sign-in that could not
+//! be finished (a later field refused, Enter failed) empties the inputs it had filled (#220).
 
 use super::GuardedBrowser;
 use anyhow::{Result, anyhow, bail};
 use keyharbor_domain::{
-    ports::{BrowserPort, FrameInspector, PageInput, browser::Target},
+    ports::{
+        BrowserPort, FrameInspector, PageInput,
+        browser::{Page, Target},
+    },
     vault::{ItemKind, ItemName, placeholder},
 };
 
@@ -48,13 +52,21 @@ impl<B: BrowserPort + PageInput + FrameInspector> GuardedBrowser<'_, B> {
         }
         steps.push(("password", password));
         let mut filled = Vec::new();
+        let mut nodes = Vec::new();
         for (field, node) in steps {
             let template = placeholder(item.as_str(), field);
-            self.fill_checked(&Target::Ref(node), &template).await?;
+            if let Err(error) = self.fill_checked(&Target::Ref(node), &template).await {
+                self.empty(&page, &nodes).await;
+                return Err(error);
+            }
             filled.push(field);
+            nodes.push(node);
         }
         if submit {
-            self.inner.press("Enter").await?;
+            if let Err(error) = self.inner.press("Enter").await {
+                self.empty(&page, &nodes).await;
+                return Err(error);
+            }
             let _ = self.inner.settle(&page, None).await;
         }
         let url = self.inner.location(&page).await.unwrap_or_default();
@@ -63,5 +75,13 @@ impl<B: BrowserPort + PageInput + FrameInspector> GuardedBrowser<'_, B> {
             submitted: submit,
             url,
         })
+    }
+
+    /// Empties the inputs a failed sign-in filled, so no value waits in a page nobody is
+    /// sending. Best effort: the page may be gone, and then so are the values.
+    async fn empty(&mut self, page: &Page, nodes: &[u64]) {
+        for node in nodes {
+            let _ = self.inner.clear_element(page, *node).await;
+        }
     }
 }

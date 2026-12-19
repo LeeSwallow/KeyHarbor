@@ -12,6 +12,26 @@ updates:
       interval: weekly
     commit-message:
       prefix: "chore(deps)"
+  # The admin app ships in the DMG and has its own lockfile; the UI and the extension have
+  # theirs.
+  - package-ecosystem: cargo
+    directory: /app
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+  - package-ecosystem: npm
+    directory: /app/ui
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+  - package-ecosystem: npm
+    directory: /integrations/browser-extension
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
   - package-ecosystem: github-actions
     directory: /
     schedule:

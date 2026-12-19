@@ -8,11 +8,11 @@ import { form, formValues } from "../src/views/form.js";
 import { settings, templateForm } from "../src/views/settings.js";
 
 const credential: KindForm = {
-  kind: "credential", domain: "credentials", free_fields: false, custom_fields: true, generates: null,
+  kind: "credential", domain: "credentials", custom_fields: true, generates: null,
   fields: [{ name: "note", secret: true }],
 };
 const login: KindForm = {
-  kind: "login", domain: "credentials", free_fields: false, custom_fields: true, generates: "password",
+  kind: "login", domain: "credentials", custom_fields: true, generates: "password",
   fields: [{ name: "username", secret: false }, { name: "password", secret: true }],
 };
 const bank: Template = { name: "bank", fields: [{ name: "second_password", secret: true }, { name: "member_no", secret: false }] };
@@ -95,7 +95,7 @@ describe("changing an item's own fields", () => {
 describe("the secure input form for a credential", () => {
   const request = {
     id: "r1", agent: "codex", kind: "credential", name: "hana", origin: null, reason: "2차 비밀번호",
-    fields: [{ name: "note", secret: true }], free_fields: false, custom_fields: true,
+    fields: [{ name: "note", secret: true }], custom_fields: true,
   };
 
   it("takes fields the person names, always as password inputs", () => {

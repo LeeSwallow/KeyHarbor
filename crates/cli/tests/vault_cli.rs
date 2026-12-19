@@ -234,11 +234,9 @@ fn no_command_prints_plaintext() {
         &["vault", "add", "home", "--kind", "address", "--stdin"],
         Some(&format!(r#"{{"line1":"{s}-addr"}}"#)),
     );
-    let env_file = c.path("app.env");
-    std::fs::write(&env_file, format!("API_KEY={s}-env\n")).unwrap();
     run(
-        &["vault", "import-env", "app", env_file.to_str().unwrap()],
-        None,
+        &["vault", "add", "app", "--kind", "secret", "--stdin"],
+        Some(&format!(r#"{{"API_KEY":"{s}-env"}}"#)),
     );
     let chrome_file = c.path("chrome.csv");
     std::fs::write(
@@ -507,7 +505,7 @@ fn a_rare_or_plain_secret_value_is_quiet() {
     );
     let plain = c.run(
         &[
-            "vault", "add", "app", "--kind", "env", "--plain", "MODE", "--stdin",
+            "vault", "add", "app", "--kind", "secret", "--plain", "MODE", "--stdin",
         ],
         Some(r#"{"MODE":"none"}"#),
     );

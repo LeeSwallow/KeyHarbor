@@ -151,7 +151,6 @@ fn a_credential_from_a_template_asks_its_secret_field_hidden_and_shows_its_plain
     assert_eq!(item["fields"], json!(["member_no", "second_password"]));
     assert_eq!(item["plain_values"], json!({"member_no": "M-20261104"}));
     assert_eq!(item["origin_binding"], false);
-    assert_eq!(item["run_allowed"], false);
 
     let mut mcp = Mcp::start(&data, tmp.path(), &[]);
     let seen = mcp.ok("vault_list", json!({}));

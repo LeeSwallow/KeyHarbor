@@ -205,7 +205,6 @@ fn the_secure_form_shows_the_request_and_stores_what_the_person_typed() {
     );
     let number = form.fields.iter().find(|f| f.name == "number").unwrap();
     assert!(number.secret);
-    assert!(!form.free_fields);
 
     let empty = std::collections::BTreeMap::from([("number".to_owned(), String::new())]);
     assert!(commands::fulfill_request(&c, &id, empty).is_err());
@@ -352,7 +351,10 @@ fn items_are_added_changed_and_removed_through_the_guard() {
             .iter()
             .all(|k| k.kind == "login" || k.generates.is_none())
     );
-    assert!(kinds.iter().any(|k| k.kind == "env" && k.free_fields));
+    assert!(
+        kinds.iter().all(|k| k.kind != "env"),
+        "retired with keyharbor run (R-52)"
+    );
 
     let form = NewItemForm {
         name: "shop".into(),

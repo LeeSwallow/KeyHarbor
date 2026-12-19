@@ -5,7 +5,7 @@
 //! field, and the field may go into the element (`field-kind`: a password only into a password
 //! input). One refusal stops everything: nothing is resolved and nothing is typed.
 
-use crate::pdp::checks::{self, CodeUse, Target, UseContext};
+use crate::pdp::checks::{self, CodeUse, UseContext};
 use anyhow::{Result, anyhow};
 use keyharbor_core::{OneTimeCode, PlaintextAccess, Vault, fill_placeholders};
 use keyharbor_domain::{
@@ -134,7 +134,7 @@ pub fn resolve_checked(
             rules,
             fields: &fields,
             code: request.code(item),
-            to: Target::Browser(to),
+            to,
         };
         checks::run(checks::BROWSER, &ctx).map_err(|reason| deny(item, reason))?;
         domains.push(info.domain);

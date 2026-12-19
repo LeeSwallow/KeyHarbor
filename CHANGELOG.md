@@ -6,7 +6,7 @@
 
 ### Added
 
-- 모든 항목 종류(env 제외)에 직접 이름 붙인 필드를 더하고, 필드마다 비밀/일반을 고른다(`vault add|edit --field`). 새 종류 `credential`과 설정의 자격 증명 틀(`keyharbor vault template add|ls|rm`, 관리 앱 설정)로 틀 없는 자격 증명을 담는다. (#208)
+- 모든 항목 종류에 직접 이름 붙인 필드를 더하고, 필드마다 비밀/일반을 고른다(`vault add|edit --field`). 새 종류 `credential`과 설정의 자격 증명 틀(`keyharbor vault template add|ls|rm`, 관리 앱 설정)로 틀 없는 자격 증명을 담는다. (#208)
 - 에이전트가 `{{otp:<항목>}}`으로 그 순간의 OTP 코드를 묶인 사이트에만 입력한다. 설정 `agent_otp`(기본 꺼짐, 켤 때 사람 확인)와 항목별 `--otp-allowed`로 켜고 끈다. 코드는 응답에서 가리고 기록에 남기지 않는다. 같은 금고에 비밀번호와 시드가 있으면 2단계 인증이 사실상 1단계가 된다. (#209)
 - 고정이던 대기·상한을 설정으로: `session_start_seconds`, `session_stop_seconds`, `browser_endpoint_seconds`, `browser_call_seconds`, `request_ttl_hours`, `max_drafts`. 기본값은 이전과 같다. 관리 앱 설정의 "고급". (#204)
 
@@ -14,6 +14,32 @@
 
 - 자동 완성에서 사람이 확인한 뒤 금고 값을 읽지 못하면 `not_confirmed` 대신 `failed`를 돌려준다. (#207)
 - 저장소 오류를 문구가 아닌 종류로 판정한다(`StoreError`). 보이는 오류 문구는 그대로다. (#203)
+- 권고에 따라 의존성을 올렸다: serde_json 1.0.157, url 2.5.9, rmcp 3.16, Diesel 2.4와 libsqlite3-sys 0.39(SQLite 3.54 번들). `deny.toml`에 이유를 적은 예외 하나를 더했다: RUSTSEC-2026-0620(curve25519-dalek의 AVX-512 백엔드, nightly에서만 켜진다).
+- 개발 도구 vite를 `npm audit fix`로 올렸다(관리 앱 UI와 확장, 배포 번들에는 들어가지 않음).
+- 메타 MAC 형식은 v5 그대로다. `run_allowed`였던 바이트는 서명 입력에 남아 전에 만든 MAC이 그대로 검증된다.
+
+### Removed
+
+값이 가는 곳을 브라우저 페이지 하나로 줄였다. 아래는 모두 **호환성을 깨는 변경**이다.
+
+- **`keyharbor run`**과 그 안의 모든 것: `--env`, `--env-file`, `--file`, `--template`, `--allow`, 신호 전달, 자식 출력 마스킹, 실행 중 조회 socket(`KEYHARBOR_LOOKUP_SOCKET`·`KEYHARBOR_LOOKUP_TOKEN`). 셸 명령에 값을 주는 길은 없다.
+- **`keyharbor vault import-env`**와 `.env` 파서.
+- **`env` 항목 종류**와 환경 변수 이름 필드. 종류는 `login`, `secret`, `card`, `identity`, `address`, `credential`이다. **옮기기**: `env` 항목이 있는 금고는 열 때 그 항목을 `secret` 항목으로 바꾼다. 변수는 직접 붙인 필드로 남고 값은 그대로다. 이전 버전에서 만든 내보내기 파일(age)의 `env` 항목도 `secret`으로 들어온다. `secret` 항목은 항목에 등록한 사이트의 입력칸에만 들어간다.
+- **항목 권한 `run_allowed`**: CLI `--run-allowed`, `vault list --json`과 MCP `vault_list`의 `run_allowed` 키, 내보내기 파일의 같은 키. 스크립트가 이 키를 읽으면 고쳐야 한다.
+- 거부 사유 `run-not-allowed`, `outside-run`, `bad-token`. 사용 기록 종류 `env_injected`는 옛 기록을 읽기 위해서만 남는다.
+- `integrations/python-keyring/`과 플러그인 스킬 `using-env-secrets`. 플러그인 스킬은 5개다.
+
+### Security
+
+- selector 문법: CSS 이스케이프는 식별자 글자만 나타낼 수 있다. 이스케이프한 따옴표로 검사기와 브라우저가 서로 다른 selector를 읽게 해 값 추측 selector를 숨기던 길을 막았다.
+- native host의 `receive_site`·`save_login`은 부모가 브라우저 실행 파일일 때만 받는다(`not_browser`). 전에는 셸 프로세스가 `receive_site`로 사람 없이 grant를 더할 수 있었다. 검사는 부모의 실행 파일 경로만 보는 약한 경계다.
+- 감독자 제어 socket은 요청 줄을 1 MiB 상한 안에서만 읽고 넘으면 연결을 끝낸다. 줄 버퍼는 쓰고 나서 지운다. 확장 bridge socket의 읽기에 2초 시간 제한과 4096바이트 상한을 두었다.
+- `receive_site`는 탐색 뒤 도착한 문서의 origin이 넘겨받은 origin과 같을 때만 local storage를 복원한다. 다른 곳으로 리디렉션되면 실패한다.
+- 관리 앱: 복사한 값을 메뉴 막대에서 종료할 때도 클립보드에서 지운다. CSP에 `form-action 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'`을 더했다.
+- `browser_fill`은 값을 넣은 뒤 입력이 실패하거나 frame이 다른 origin으로 바뀌면 그 입력칸을 다시 비운다. `browser_login`은 뒤 칸이 거부되거나 Enter가 실패하면 채운 칸을 모두 비운다. `browser_type`과 사이트가 스스로 거절한 제출은 해당하지 않는다. (#220)
+- 감독자가 쓰는 폴더(`run/`, `profiles/`, `shots/`)는 이미 있어도 0700으로 닫는다.
+- CDP pipe 메시지는 256 MiB까지만 받고, 넘으면 브라우저 연결을 닫는다.
+- 공급망: GitHub Actions를 커밋 SHA로 고정했다. 릴리스 워크플로의 기본 권한은 `contents: read`이고 태그가 `main` 위에 있는지 먼저 확인한다. 확장 스토어 비밀은 게시 단계에만 주고 `ext-v*` 태그에서만 게시한다. dependabot이 `/app`, `/app/ui`, `/integrations/browser-extension`도 본다. 플러그인 슬래시 명령은 실제로 돌리는 `keyharbor` 하위 명령만 허용한다.
 
 ## [0.3.1] - 2026-11-04
 

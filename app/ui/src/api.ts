@@ -32,7 +32,7 @@ export interface AuditEvent { at: string; agent: string; kind: string; denied: b
 export interface FormField { name: string; secret: boolean }
 export interface RequestForm {
   id: string; agent: string; kind: string; name: string; origin: string | null; reason: string;
-  fields: FormField[]; free_fields: boolean; custom_fields: boolean;
+  fields: FormField[]; custom_fields: boolean;
 }
 export interface Handoff { session: string; session_name: string; request_id: string; origin: string | null }
 /// Which change asks the person first (domain `SettingWeakening`, J-203).
@@ -46,7 +46,7 @@ export interface Rule { agent: string; resource: string; target: string; effect:
 /// A rule's agent or target that means every one (Rust `policy::ANY`, test/vocabulary.test.ts).
 export const ANY = "*";
 /// `generates` names the field the form can make up (`KindSpec::generated`), if any.
-export interface KindForm { kind: string; domain: string; fields: FormField[]; free_fields: boolean; custom_fields: boolean; generates: string | null }
+export interface KindForm { kind: string; domain: string; fields: FormField[]; custom_fields: boolean; generates: string | null }
 /// `plain` names fields that are not secret: shown in listings, not masked (R-48).
 export interface NewItemForm { name: string; kind: string; origins: string[]; values: Record<string, string>; generate_password: boolean; plain: string[] }
 /// Marking a field the item has `plain` asks the person first; `secret` marks one secret again.

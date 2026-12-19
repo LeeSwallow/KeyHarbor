@@ -142,7 +142,7 @@ mod tests {
         }
     }
 
-    /// A vault as an earlier build left it: three domain keys, secret and env items sealed
+    /// A vault as an earlier build left it: three domain keys, a secret and an env item sealed
     /// and signed in the credentials domain.
     fn legacy_vault(e: &crate::tests::Env) {
         let mut v = init(e);
@@ -153,12 +153,14 @@ mod tests {
             item("api", ItemKind::Secret, &[("value", "KH-SYNTH-api")]),
             item(
                 "app",
-                ItemKind::Env,
+                ItemKind::Secret,
                 &[("API_KEY", "KH-SYNTH-env"), ("DB", "KH-SYNTH-db")],
             ),
         ] {
             v.add_in_domain(new, Domain::Credentials).unwrap();
         }
+        // `app` was an env item then (R-52 retired the kind).
+        v.store_as_env_for_tests("app");
     }
 
     #[test]

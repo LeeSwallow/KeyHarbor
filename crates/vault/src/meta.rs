@@ -1,7 +1,10 @@
 //! Item metadata MAC (docs/design/07-cryptography-design.md §7.6.3): detects edits to
 //! origin lists, binding flags and other plaintext metadata by anyone without the root key.
 //!
-//! v2 (phase 3) adds the run permission, the expiry date and the descriptions. Items signed
+//! v2 (phase 3) adds the run permission, the expiry date and the descriptions. The run
+//! permission lost its meaning when `keyharbor run` was retired (R-52); the byte stays in the
+//! signed input as [`ItemMeta::legacy_run_allowed`] so that every MAC made before still
+//! verifies and the format needs no new version. Items signed
 //! before v2 still verify under v1 as long as those attributes hold their v1-era values (the
 //! kind's default run permission, no expiry, no descriptions); any other value needs v2. v3
 //! adds tags; a v2 (or v1) MAC still verifies an item without tags. v4 adds the fields marked
@@ -11,7 +14,7 @@
 
 use crate::{VaultError, keys::SecretKey, keys::VaultId, record::push_lp};
 use keyharbor_crypto::mac::{mac, verify_mac};
-use keyharbor_domain::vault::{Domain, ItemKind, ItemName, Origin};
+use keyharbor_domain::vault::{Domain, ItemName, Origin};
 
 const META_TAG_V1: &[u8] = b"keyharbor/meta/v1";
 const META_TAG_V2: &[u8] = b"keyharbor/meta/v2";
@@ -23,14 +26,17 @@ pub struct ItemMeta<'a> {
     pub vault: &'a VaultId,
     pub item: &'a [u8; 16],
     pub domain: Domain,
-    pub kind: ItemKind,
+    /// The kind's stored name. A string, not an `ItemKind`, so an item of a retired kind
+    /// (`env`, R-52) can still be verified before it is converted.
+    pub kind: &'a str,
     pub name: &'a ItemName,
     pub origin_binding: bool,
     pub origins: &'a [Origin],
     pub status: &'a str,
     pub updated_at: &'a str,
-    /// `keyharbor run` may inject the item's values.
-    pub run_allowed: bool,
+    /// The stored byte that once said `keyharbor run` may inject the item's values. It decides
+    /// nothing any more (R-52) and is signed only because v2–v5 MACs cover it.
+    pub legacy_run_allowed: bool,
     /// The last day (UTC, `YYYY-MM-DD`) agents may use the item; `None` never expires.
     pub expires_at: Option<&'a str>,
     pub description: Option<&'a str>,
@@ -47,11 +53,17 @@ pub struct ItemMeta<'a> {
 impl ItemMeta<'_> {
     /// The v2 attributes hold the values every item had before v2 existed.
     fn v1_compatible(&self) -> bool {
-        self.run_allowed == self.kind.default_run_allowed()
+        self.legacy_run_allowed == legacy_run_default(self.kind)
             && self.expires_at.is_none()
             && self.description.is_none()
             && self.field_descriptions.is_empty()
     }
+}
+
+/// What the run permission was for every item before v2 signed it: on for the developer
+/// kinds, off for the rest. New items store the same value.
+pub fn legacy_run_default(kind: &str) -> bool {
+    matches!(kind, "secret" | "env")
 }
 
 fn push_opt(out: &mut Vec<u8>, value: Option<&str>) {
@@ -71,7 +83,7 @@ fn input(tag: &[u8], meta: &ItemMeta) -> Vec<u8> {
     input.extend_from_slice(meta.vault.as_bytes());
     input.extend_from_slice(meta.item);
     input.push(meta.domain.as_byte());
-    push_lp(&mut input, meta.kind.as_str().as_bytes());
+    push_lp(&mut input, meta.kind.as_bytes());
     push_lp(&mut input, meta.name.as_str().as_bytes());
     input.push(u8::from(meta.origin_binding));
     let mut origins: Vec<&str> = meta.origins.iter().map(Origin::as_str).collect();
@@ -85,7 +97,7 @@ fn input(tag: &[u8], meta: &ItemMeta) -> Vec<u8> {
     push_lp(&mut input, meta.status.as_bytes());
     push_lp(&mut input, meta.updated_at.as_bytes());
     if tag != META_TAG_V1 {
-        input.push(u8::from(meta.run_allowed));
+        input.push(u8::from(meta.legacy_run_allowed));
         push_opt(&mut input, meta.expires_at);
         push_opt(&mut input, meta.description);
         let mut fields: Vec<&(String, String)> = meta.field_descriptions.iter().collect();
@@ -160,7 +172,7 @@ pub fn verify_meta_mac(mk: &SecretKey, meta: &ItemMeta, tag: &[u8]) -> Result<()
 mod tests {
     use super::*;
     use crate::keys::{SecretKey, VaultId};
-    use keyharbor_domain::vault::{Domain, ItemKind, ItemName, Origin};
+    use keyharbor_domain::vault::{Domain, ItemName, Origin};
 
     struct Fixture {
         vault: VaultId,
@@ -184,13 +196,13 @@ mod tests {
             vault: &f.vault,
             item: &f.item,
             domain: Domain::Credentials,
-            kind: ItemKind::Login,
+            kind: "login",
             name: &f.name,
             origin_binding: true,
             origins,
             status: "active",
             updated_at: "2026-10-28T00:00:00Z",
-            run_allowed: false,
+            legacy_run_allowed: false,
             expires_at: None,
             description: None,
             field_descriptions: &[],
@@ -227,7 +239,7 @@ mod tests {
         m.name = &other_name;
         assert!(verify_meta_mac(&mk, &m, &mac).is_err());
         let mut m = meta(&f, &f.origins);
-        m.kind = ItemKind::Secret;
+        m.kind = "secret";
         assert!(verify_meta_mac(&mk, &m, &mac).is_err());
         let mut m = meta(&f, &f.origins);
         m.status = "draft";
@@ -255,7 +267,7 @@ mod tests {
         for change in 0..4 {
             let mut m = meta(&f, &f.origins);
             match change {
-                0 => m.run_allowed = true,
+                0 => m.legacy_run_allowed = true,
                 1 => m.expires_at = Some("2027-01-31"),
                 2 => m.description = Some("work account"),
                 _ => m.field_descriptions = &described,

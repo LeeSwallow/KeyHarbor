@@ -5,7 +5,13 @@
 //! clearing never reads the clipboard.
 
 use anyhow::Result;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+/// The last secret copy that is still waiting to be cleared. The timer below lives on a thread
+/// that dies with the app, so quitting clears through this instead ([`clear_pending`]).
+/// Process-wide because the clipboard is: there is one, whoever copied.
+static PENDING: Mutex<Option<(Arc<dyn Clipboard>, i64)>> = Mutex::new(None);
 
 /// The system clipboard, as the app uses it.
 pub trait Clipboard: Send + Sync {
@@ -23,11 +29,23 @@ pub fn copy_secret(
     after: Duration,
 ) -> Result<()> {
     let token = clipboard.copy(text, true)?;
+    if let Ok(mut pending) = PENDING.lock() {
+        *pending = Some((Arc::clone(&clipboard), token));
+    }
     std::thread::spawn(move || {
         std::thread::sleep(after);
         clipboard.clear_if_unchanged(token);
     });
     Ok(())
+}
+
+/// Clears the last copied secret now, if the clipboard still holds it: called when the app
+/// quits, so a value does not outlive the timer that would have cleared it.
+pub fn clear_pending() {
+    let pending = PENDING.lock().ok().and_then(|mut pending| pending.take());
+    if let Some((clipboard, token)) = pending {
+        clipboard.clear_if_unchanged(token);
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -101,5 +119,45 @@ mod tests {
         let marker = general.stringForType(&NSString::from_str("org.nspasteboard.ConcealedType"));
         assert!(marker.is_none(), "a placeholder is not marked");
         board.clear_if_unchanged(plain);
+    }
+}
+
+#[cfg(test)]
+mod pending_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicI64, Ordering};
+
+    /// Counts copies as the pasteboard does and remembers what was cleared.
+    #[derive(Default)]
+    struct FakeClipboard {
+        changes: AtomicI64,
+        cleared: AtomicI64,
+    }
+    impl Clipboard for FakeClipboard {
+        fn copy(&self, _text: &str, _concealed: bool) -> Result<i64> {
+            Ok(self.changes.fetch_add(1, Ordering::SeqCst) + 1)
+        }
+        fn clear_if_unchanged(&self, token: i64) {
+            if self.changes.load(Ordering::SeqCst) == token {
+                self.cleared.store(token, Ordering::SeqCst);
+            }
+        }
+    }
+
+    #[test]
+    fn quitting_clears_a_copied_secret_before_its_timer_runs() {
+        let board = Arc::new(FakeClipboard::default());
+        copy_secret(board.clone(), "kh-synth", Duration::from_secs(3600)).unwrap();
+        assert_eq!(
+            board.cleared.load(Ordering::SeqCst),
+            0,
+            "the timer has not run"
+        );
+        clear_pending();
+        assert_eq!(board.cleared.load(Ordering::SeqCst), 1);
+        // Nothing is pending afterwards: a later copy by someone else is left alone.
+        board.changes.fetch_add(1, Ordering::SeqCst);
+        clear_pending();
+        assert_eq!(board.cleared.load(Ordering::SeqCst), 1);
     }
 }

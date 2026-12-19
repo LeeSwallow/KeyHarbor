@@ -455,7 +455,7 @@ mod tests {
             domain: 1,
             kind: "login".into(),
             origin_binding: true,
-            run_allowed: false,
+            legacy_run_allowed: false,
             expires_at: None,
             description: None,
             field_descriptions: vec![],

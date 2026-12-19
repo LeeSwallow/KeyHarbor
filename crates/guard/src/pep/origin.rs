@@ -9,7 +9,7 @@ pub fn allows_frame(origin_binding: bool, origins: &[Origin], frame: Option<&Ori
 }
 
 /// Where a browser may receive an item's values, or the reason it may not. Items whose kind
-/// `needs_origin` (API keys, environment variables, credentials: `ItemKind::needs_origin_for_browser`)
+/// `needs_origin` (API keys, credentials: `ItemKind::needs_origin_for_browser`)
 /// go only into frames of their listed origins, and with no origin listed nowhere (R-36, J-280):
 /// a prompt-injected agent must not be able to type a key into an input on the attacker's
 /// page. Other items follow their origin binding.
@@ -28,12 +28,6 @@ pub fn allows_browser(
         .ok_or(DenialReason::Origin)
 }
 
-/// `keyharbor run` hands values to a process, which can send them anywhere; an origin-bound
-/// item's binding would mean nothing there, so such items are never injected.
-pub fn allows_process(origin_binding: bool) -> bool {
-    !origin_binding
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -46,8 +40,7 @@ mod tests {
         assert!(!allows_frame(true, &origins, Some(&gist)));
         assert!(!allows_frame(true, &origins, None));
         assert!(allows_frame(false, &origins, None));
-        assert!(allows_process(false));
-        // A developer item (or a credential) needs an origin; personal and payment items do not.
+        // An API key (or a credential) needs an origin; personal and payment items do not.
         let d = true;
         assert_eq!(
             allows_browser(d, false, &[], Some(&github)),
@@ -63,6 +56,5 @@ mod tests {
             allows_browser(false, true, &origins, Some(&gist)),
             Err(DenialReason::Origin)
         );
-        assert!(!allows_process(true));
     }
 }
