@@ -231,6 +231,8 @@ flowchart LR
 
 평문 페이로드는 JSON `{ format: "keyharbor-export/v1", vault: {...}, domains: [...], items: [...], policies: [...] }`이다. 세션·프로필·기록은 넣지 않는다. 가져오기는 새 DK를 만들어 다시 암호화한다. 내보낸 파일의 키를 재사용하지 않는다.
 
+- **호환 KAT**: `crates/crypto/tests/export_kat.rs`가 age 0.12.1(KeyHarbor 0.3.1)이 쓴 파일을 지금 버전으로 연다. age를 올릴 때 이 테스트가 옛 백업이 열리는지 지킨다(J-307).
+
 ## 7.8 키 수명 주기
 
 ```mermaid

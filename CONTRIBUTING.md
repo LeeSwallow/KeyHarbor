@@ -93,6 +93,7 @@ sh scripts/check-docs.sh && sh scripts/test-scripts.sh
 - **문서**: 동작이 바뀌면 README·`crates/README.md`·docs/design의 해당 절을 함께 고칩니다.
 - **의존성**: 표준 라이브러리와 이미 쓰는 crate를 먼저. 새 의존성은 PR에 이유를 적고 `cargo deny check`를 통과해야 합니다. 암호 알고리즘을 직접 구현하지 않습니다.
 - **워크플로**: GitHub Actions는 태그가 아니라 커밋 SHA로 고정합니다. 올릴 때는 dependabot PR을 쓰고, 권한은 job마다 필요한 만큼만 줍니다([06 J-303](docs/design/06-requirements-log.md)).
+- **의존성 PR**: dependabot은 자리마다 minor·patch를 한 PR로 묶고 major는 따로 냅니다. 열린 PR은 자리마다 셋까지입니다([06 J-307](docs/design/06-requirements-log.md)).
 
 ## Pull request
 
