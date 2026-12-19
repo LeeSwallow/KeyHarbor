@@ -1,12 +1,14 @@
 //! Who started the host. A browser starts it for its extension; an agent with a shell can
-//! start it too (`keyharbor browser host`), so the one reply that carries a value
-//! (`autofill_fill`) is given only when the parent process is a browser's own executable
+//! start it too (`keyharbor browser host`), so the reply that carries a value
+//! (`autofill_fill`) and the requests that act for a person (`receive_site`, `save_login`)
+//! are served only when the parent process is a browser's own executable
 //! (ADR-0017, 03 §3.12.2). A weak boundary like the terminal check: a process of the same
 //! user that runs a real browser with a look-alike extension is not stopped (N1).
 
 use crate::compose::App;
 
-/// Whether the host may give what only a browser gets: the bridge and `filled`. Test builds
+/// Whether the host may give what only a browser gets: the bridge, `filled`, a handed-over
+/// site and a saved login. Test builds
 /// with a fixed Touch ID answer trust any caller ([`App::trusts_any_caller`]).
 pub(super) fn is_trusted(app: &App) -> bool {
     app.trusts_any_caller() || parent_path().is_some_and(|path| is_browser(&path))

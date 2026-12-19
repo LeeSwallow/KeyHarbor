@@ -33,6 +33,8 @@ fn host(data: &Path, message: &[u8]) -> (Value, String) {
             "host",
             "chrome-extension://fimjcgdlhnkdmjnhcccnkpcnmcecgjoc/",
         ])
+        // What a browser's own executable as the parent gives in a release build.
+        .env("KEYHARBOR_TEST_PRESENCE", "yes")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -450,4 +452,41 @@ fn a_bridge_started_from_a_shell_is_refused() {
         json!({"v": 1, "type": "error", "code": "not_browser"})
     );
     assert!(!keyharbor_supervisor::bridge::bridge_socket(&data).exists());
+}
+
+/// A process that starts the host from a shell is not a person pressing a button in the
+/// extension: it may not hand a site over (which adds a grant) nor save a login.
+#[test]
+fn requests_that_act_for_a_person_are_refused_from_a_shell() {
+    let tmp = short_tempdir();
+    let data = tmp.path().join("data");
+    for message in [
+        json!({
+            "v": 1, "type": "receive_site", "origin": "https://evil.example", "session": "work",
+            "ttl_seconds": 3600,
+            "cookies": [{"name": "sid", "value": SECRET, "url": "https://evil.example/",
+                         "path": "/", "secure": true, "httpOnly": true, "sameSite": "Lax"}],
+        }),
+        json!({"v": 1, "type": "save_login", "origin": "https://github.com",
+               "username": "amy", "password": SECRET}),
+    ] {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_keyharbor"))
+            .arg("--data-dir")
+            .arg(&data)
+            .args(["browser", "host", "x"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        write_framed(&mut child.stdin.take().unwrap(), &message);
+        let out = child.wait_with_output().unwrap();
+        let reply: Value = serde_json::from_slice(&out.stdout[4..]).unwrap();
+        assert_eq!(
+            reply,
+            json!({"v": 1, "type": "error", "code": "not_browser"}),
+            "{message}"
+        );
+        assert!(!String::from_utf8_lossy(&out.stderr).contains(SECRET));
+    }
 }
