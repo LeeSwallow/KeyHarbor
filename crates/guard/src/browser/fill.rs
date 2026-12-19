@@ -203,7 +203,14 @@ impl<B: BrowserPort + PageInput + FrameInspector> GuardedBrowser<'_, B> {
         }
         self.still_there(&page, &focus.frame, epoch, &prepared, origin.as_ref())
             .await?;
-        self.insert_prepared(&page, &focus, origin, prepared).await
+        let inserted = self.insert_prepared(&page, &focus, origin, prepared).await;
+        if !matches!(&inserted, Ok(outcome) if !outcome.origin_changed) {
+            // The value may be in the element but the fill failed (the focus moved, the
+            // page went away) or the frame is at another site by now: it is not left
+            // there (#220). Best effort: the element may be gone with its document.
+            let _ = self.inner.clear_element(&page, node).await;
+        }
+        inserted
     }
 
     pub(crate) async fn type_checked(&mut self, template: &str) -> Result<FillOutcome> {
