@@ -57,8 +57,7 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
     });
     let icon = Image::from_bytes(include_bytes!("../../icons/menubar.png"))?;
     let tray = TrayIconBuilder::with_id("keyharbor")
-        .icon(icon)
-        .icon_as_template(true)
+        .icon_templated(icon)
         .tooltip("KeyHarbor")
         .menu(&menu(app, &text)?)
         .on_menu_event(|app, event| match event.id().as_ref() {

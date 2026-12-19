@@ -1,15 +1,25 @@
+# One pull request a week per place for minor and patch updates; a major update comes on
+# its own so it can be read. Security updates are not grouped and are not held by the limit.
 version: 2
 updates:
   - package-ecosystem: cargo
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
     commit-message:
       prefix: "chore(deps)"
   - package-ecosystem: cargo
     directory: /prototype
     schedule:
       interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
     commit-message:
       prefix: "chore(deps)"
   # The admin app ships in the DMG and has its own lockfile; the UI and the extension have
@@ -18,23 +28,39 @@ updates:
     directory: /app
     schedule:
       interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
     commit-message:
       prefix: "chore(deps)"
   - package-ecosystem: npm
     directory: /app/ui
     schedule:
       interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
     commit-message:
       prefix: "chore(deps)"
   - package-ecosystem: npm
     directory: /integrations/browser-extension
     schedule:
       interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
     commit-message:
       prefix: "chore(deps)"
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
     commit-message:
       prefix: "chore(deps)"

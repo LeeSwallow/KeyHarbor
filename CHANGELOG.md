@@ -14,8 +14,9 @@
 
 - 자동 완성에서 사람이 확인한 뒤 금고 값을 읽지 못하면 `not_confirmed` 대신 `failed`를 돌려준다. (#207)
 - 저장소 오류를 문구가 아닌 종류로 판정한다(`StoreError`). 보이는 오류 문구는 그대로다. (#203)
-- 권고에 따라 의존성을 올렸다: serde_json 1.0.157, url 2.5.9, rmcp 3.16, Diesel 2.4와 libsqlite3-sys 0.39(SQLite 3.54 번들). `deny.toml`에 이유를 적은 예외 하나를 더했다: RUSTSEC-2026-0620(curve25519-dalek의 AVX-512 백엔드, nightly에서만 켜진다).
-- 개발 도구 vite를 `npm audit fix`로 올렸다(관리 앱 UI와 확장, 배포 번들에는 들어가지 않음).
+- 권고에 따라 의존성을 올렸다: serde_json 1.0.157, url 2.5.9, rmcp 3.16, Diesel 2.4와 libsqlite3-sys 0.39(SQLite 3.54 번들), age 0.13(curve25519-dalek 5, crypto-bigint 0.7), 관리 앱의 Tauri 2.13. age가 올라가 `deny.toml`의 권고 예외 셋(RUSTSEC-2024-0370, 2026-0387, 2026-0620)을 뺐다. 내보내기 파일 형식은 그대로다.
+- dependabot이 minor·patch 업데이트를 자리마다 한 PR로 묶고, 열린 PR은 자리마다 셋까지만 둔다.
+- 개발 도구를 올렸다: vite(`npm audit fix`), TypeScript 7, vitest 5, esbuild 0.28.2, web-ext 10.10. 확장의 tldts는 7.6.9다.
 - 메타 MAC 형식은 v5 그대로다. `run_allowed`였던 바이트는 서명 입력에 남아 전에 만든 MAC이 그대로 검증된다.
 
 ### Removed
