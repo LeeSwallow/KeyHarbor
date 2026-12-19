@@ -64,7 +64,11 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id().as_ref() {
             OPEN => super::show_window(app),
             ANSWER => answer(app),
-            QUIT => app.exit(0),
+            QUIT => {
+                // A copied value must not outlive the app that would have cleared it.
+                keyharbor_app::clipboard::clear_pending();
+                app.exit(0);
+            }
             _ => {}
         })
         .build(app)?;
