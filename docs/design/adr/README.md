@@ -13,7 +13,7 @@
 | [0007](0007-excluded-capabilities.md) | 넣지 않는 기능 | Proposed |
 | [0008](0008-build-on-rebuild-workspace.md) | `rebuild/` 워크스페이스 위에 구현한다 | Proposed |
 | [0009](0009-own-chrome-backend.md) | 브라우저 백엔드는 직접 띄우는 Chrome | Proposed |
-| [0010](0010-env-run-injection.md) | `.env` 변수는 `keyharbor run`으로 자식 프로세스에만 주입한다 | Proposed |
+| [0010](0010-env-run-injection.md) | `.env` 변수는 `keyharbor run`으로 자식 프로세스에만 주입한다 | 대체됨 (R-52: `run`과 `env` 종류 제거, 값은 브라우저 페이지로만) |
 | [0011](0011-domain-split.md) | 세션 · 자격 증명 · 결제 · 개인정보의 네 도메인으로 나눈다 | Proposed |
 | [0012](0012-crypto-scheme.md) | 암호화 방식은 선행 사례의 합의를 따르고, 표준 형식이 있으면 재사용한다 | Proposed |
 | [0013](0013-registration-draft-model.md) | 미등록 정보는 네 경로로 받고 draft로 먼저 저장한다 | Proposed |

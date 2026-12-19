@@ -44,7 +44,7 @@ flowchart LR
 | ① 환경 변수 `run --env <item>` | ECS secrets → env | `./gradlew bootRun`, `pytest`, MCP 서버 감싸기 | 있음. 키 이름 바꾸기 `--env item:KEY=NEWNAME` 추가 |
 | ② 파일 `run --file VAR=<item>.<key>` | EKS CSI 파일 마운트 | `GOOGLE_APPLICATION_CREDENTIALS`, keystore, kubeconfig | 새로. 0700 임시 폴더 안 0600 파일, 끝나면 삭제 |
 | ③ 참조 치환 | CloudFormation `{{resolve:…}}` | `run -- curl -H 'Authorization: Bearer {{secret:openai.value}}' …`, `run --template app.yml:/tmp/app.yml` | `--env-file`에는 있음. 인자와 임의 템플릿 파일로 넓힌다 |
-| ④ 실행 중 로컬 조회 | Lambda 확장 로컬 엔드포인트, keyring 백엔드 | 프로그램 코드에서 `keyring.get_password("myapp/dev/db", "password")` | 있음(J-122). `run`이 자식에게만 보이는 일회용 Unix socket과 토큰을 연다(`KEYHARBOR_LOOKUP_SOCKET`·`KEYHARBOR_LOOKUP_TOKEN`). Python keyring 백엔드(`keyrings.keyharbor`, [integrations/python-keyring](../../../integrations/python-keyring/README.md))는 그 socket에 묻는다. `run` 밖에서는 socket이 없으니 실패한다 |
+| ④ 실행 중 로컬 조회 | Lambda 확장 로컬 엔드포인트, keyring 백엔드 | 프로그램 코드에서 `keyring.get_password("myapp/dev/db", "password")` | 있음(J-122). `run`이 자식에게만 보이는 일회용 Unix socket과 토큰을 연다(`KEYHARBOR_LOOKUP_SOCKET`·`KEYHARBOR_LOOKUP_TOKEN`). Python keyring 백엔드(`keyrings.keyharbor`, `integrations/python-keyring`(R-52로 제거))는 그 socket에 묻는다. `run` 밖에서는 socket이 없으니 실패한다 |
 
 - 넷 모두 `run` 안에서만 열리므로 guard 검사(정책·`run_allowed`·만료·origin 바인딩 없음)와 출력 마스킹을 똑같이 거친다. 새 평문 경로가 생기지 않는다.
 - ④에서 묻는 이름도 guard가 검사하고 사용 기록을 남긴다. 미리 `run --allow myapp/dev/*`로 범위를 정해 둘 수 있다(기본은 `run`에 준 항목만).

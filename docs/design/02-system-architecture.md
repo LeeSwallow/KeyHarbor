@@ -97,7 +97,7 @@ flowchart TB
     crypto["keyharbor-crypto<br/>원시 연산 · 난수 · id"]
   end
   subgraph security["security (PDP / PEP)"]
-    guard["keyharbor-guard<br/>pdp · pep::{substitute, mask, origin}<br/>audit · run · GuardedBrowser"]
+    guard["keyharbor-guard<br/>pdp · pep::{substitute, mask, origin}<br/>audit · GuardedBrowser"]
   end
   subgraph application["application (use cases)"]
     core["keyharbor-core<br/>vault · session · rotate · transfer<br/>PlaintextAccess"]
@@ -121,19 +121,19 @@ flowchart TB
 | `keyharbor-crypto` | crypto | domain | 모든 암호 원시 연산과 난수, v4 id(`random::{uuid_v4, id}`), age 내보내기의 `ExportError` ([ADR-0016](adr/0016-crypto-crate.md)) |
 | `keyharbor-vault` | 안쪽 (형식) | domain, crypto | 레코드 seal/open, 키 분리, 메타 MAC, 키 ID(I/O 없음) |
 | `keyharbor-keystore` | adapter | domain | `KeyStore` 구현: `KeychainKeyStore`(macOS login keychain, 다른 OS는 오류만 내는 자리), 테스트용 `FileKeyStore`, `test_keystore_dir`(기능 `insecure-test-keystore`일 때만). security-framework는 여기에만(규칙 G) |
-| `keyharbor-core` | application | domain, vault(레코드 함수만), crypto | `Vault` 유스케이스(`vault/{items, summary, resolve}`, 키 `vault/keys/{open, developer, rotate}`, 초안 `vault/drafts`, 에이전트용 `catalog`), `session/{manage, lifecycle, handoff, supervision, remove}`, `site`, `request`, `grant`, `policy`, `audit`, `settings`, `weaken`, `rename`, `status`, `transfer/{backup, chrome, dotenv}`, `PlaintextAccess` |
-| `keyharbor-guard` | security | domain, core | `pdp::decide`(검사 `pdp/checks`), `pep::substitute`, `pep::mask::Masker`(변형 `pep/mask/variants`), `pep::origin`, `audit`, `run`, `items`(항목 add/edit 순서), `session`(세션 작업 → 정책 Action 표), `Guard`(`guard/`), `GuardedBrowser`(`browser/`), 사람 쪽 경로 `person/{reveal, autofill, capture}` |
+| `keyharbor-core` | application | domain, vault(레코드 함수만), crypto | `Vault` 유스케이스(`vault/{items, summary, resolve}`, 키 `vault/keys/{open, developer, retire, rotate}`, 초안 `vault/drafts`, 에이전트용 `catalog`), `session/{manage, lifecycle, handoff, supervision, remove}`, `site`, `request`, `grant`, `policy`, `audit`, `settings`, `weaken`, `rename`, `status`, `transfer/{backup, chrome}`, `PlaintextAccess` |
+| `keyharbor-guard` | security | domain, core | `pdp::decide`(검사 `pdp/checks`, 사슬은 `BROWSER` 하나), `pep::substitute`, `pep::mask::Masker`(변형 `pep/mask/variants`), `pep::origin`, `pep::selector`, `audit`, `items`(항목 add/edit 순서), `session`(세션 작업 → 정책 Action 표), `Guard`(`guard/`), `GuardedBrowser`(`browser/`), 사람 쪽 경로 `person/{reveal, autofill, capture}` |
 | `keyharbor-sqlite` | adapter | domain, crypto(id 난수만) | `SqliteStore`(저장소 포트 전부, `RotationLock` = 데이터 폴더의 `vault.lock`), `SqliteStores`(`StoreFactory`), 컨텍스트 레지스트리, 오류 번역 `error`(Diesel·SQLite 오류 → `StoreError`, J-260) |
 | `keyharbor-broker` | adapter (Chrome) | domain | `chrome`(Chrome 실행, CDP pipe `CdpLink`, `DevToolsActivePort` 해석), `ego`(ego lite 탐지·중계), `CdpBrowser`(`BrowserPort`·`PageInput`·`FrameInspector`, `browser/{navigation, input, inspect}`), 페이지 감시 `pages/{capture, gate, cookies}`. supervisor만 의존한다(규칙 B) |
 | `keyharbor-supervisor` | adapter (프로세스) | domain, core, guard, broker | `run`(감독자 프로세스 `process/{prepare, launch, watch}`: 잠금, 준비, `CdpBrowser`를 `GuardedBrowser`로 감싸 제어 socket 처리), `control::{wire, command, server, client}`(제어 프로토콜 한 곳, 규칙 K), `bridge`(확장과의 연결), `SuperviseArgs`(`__supervise` argv 계약), `ProcessRuntime`(`SessionRuntime`), `lock_mcp_scope` |
 | `keyharbor-mcp` | interface | domain, core, guard, supervisor | `server`, `scope`, `tools/{session, browser, site, vault, request}`. 저장소·금고 opener·런타임·시계는 생성자로 받는다(`Deps`) |
-| `keyharbor` (CLI) | interface | domain, core, guard, sqlite, keystore, supervisor, mcp | `compose`(composition root: `SystemClock`, `keystore_from_env`), clap 명령, 파일 읽기·쓰기(`vault_cmd::files`, `run`의 `--env-file`), 감독자 조립(`__supervise`) |
+| `keyharbor` (CLI) | interface | domain, core, guard, sqlite, keystore, supervisor, mcp | `compose`(composition root: `SystemClock`, `keystore_from_env`), clap 명령, 파일 읽기·쓰기(`vault_cmd::files`), 감독자 조립(`__supervise`) |
 
 `scripts/check-layers.sh`가 이 표와 다음 규칙을 CI(repo-checks)에서 검사한다: 암호 원시 crate(`chacha20poly1305`·`hkdf`·`hmac`)는 crypto만, rusqlite 금지, 운영 코드의 `sql_query`·`batch_execute` 금지(마이그레이션과 테스트만), `PlaintextAccess::issue` 호출은 guard·core export·테스트만, broker의 raw CDP 모듈 비공개, 영속성 컨텍스트끼리 models·mappers·repo를 가져다 쓰지 않음, 표면(composition root를 뺀 CLI 전체·MCP, 깊이와 상관없이)은 저장소를 열거나 저장소 포트를 부르지 않음(규칙 A), 세션 수준 `Action`은 guard의 표만 고름(규칙 J), placeholder 문법은 domain에만(규칙 H), 요청자 이름 `*` 금지는 domain `AgentName`에만(규칙 I), broker는 domain에만 의존하고 supervisor만 broker에 의존(규칙 B), 제어 요청의 `"op"`은 `supervisor::control::wire`에만(규칙 K), 안쪽 crate(domain·crypto·vault·core·guard)는 파일·프로세스·socket·환경 변수·시계·sleep·출력을 쓰지 않음(규칙 C)과 드라이버 crate에 의존하지 않음(규칙 D), domain의 `serde_json`은 `ports/browser.rs`의 페이지 결과에만(규칙 E), 난수는 crypto만이고 uuid `v4` 기능은 아무도 켜지 않음(규칙 F), security-framework·rmcp·clap은 각자 어댑터 crate에만(규칙 G). `scripts/test-scripts.sh`가 규칙마다 위반을 심은 사본(`CHECK_LAYERS_ROOT`)으로 검사가 실패하는지 확인한다.
 
 ### 2.4.0 표면과 composition root
 
-CLI와 MCP는 같은 유스케이스를 부르는 두 얼굴이다. 바이너리마다 조립하는 곳은 하나다: `cli/src/compose.rs`의 `App`이 SQLite 저장소, 키 저장소(`keystore_from_env`: `KEYHARBOR_TEST_KEYSTORE_DIR`를 읽는 곳도 여기다), 시계(`SystemClock`), 감독자 런타임(`ProcessRuntime`), 감독자 어댑터, MCP 서버의 `Deps`를 만든다. 안쪽 crate가 쓰는 시간·잠금·파일은 포트로 들어간다: `Clock`(지금·대기), `RotationLock`(키 교체 잠금), 내보내기·가져오기와 `run`의 env 파일은 바이트로 받는다(J-75). 명령 모듈은 포트를 받아 core·guard를 부르고, 인자 파싱과 출력 모양만 갖는다. MCP 서버는 저장소 하나(`SharedStore`, 호출마다 잠금)를 생성자로 받고 요청마다 저장소를 열지 않는다. [J-71, J-72]
+CLI와 MCP는 같은 유스케이스를 부르는 두 얼굴이다. 바이너리마다 조립하는 곳은 하나다: `cli/src/compose.rs`의 `App`이 SQLite 저장소, 키 저장소(`keystore_from_env`: `KEYHARBOR_TEST_KEYSTORE_DIR`를 읽는 곳도 여기다), 시계(`SystemClock`), 감독자 런타임(`ProcessRuntime`), 감독자 어댑터, MCP 서버의 `Deps`를 만든다. 안쪽 crate가 쓰는 시간·잠금·파일은 포트로 들어간다: `Clock`(지금·대기), `RotationLock`(키 교체 잠금), 내보내기·가져오기 파일은 바이트로 받는다(J-75). 명령 모듈은 포트를 받아 core·guard를 부르고, 인자 파싱과 출력 모양만 갖는다. MCP 서버는 저장소 하나(`SharedStore`, 호출마다 잠금)를 생성자로 받고 요청마다 저장소를 열지 않는다. [J-71, J-72]
 
 | 무엇 | 유스케이스 |
 |---|---|
@@ -169,7 +169,7 @@ flowchart LR
 
 - **데코레이터**: `GuardedBrowser<'a, B: BrowserPort + PageInput + FrameInspector>`는 그 자신이 `BrowserPort`다. placeholder가 있는 `fill`·`type_text`는 `PageInput` 단계(포커스 → 검사 → 비우기 → 포커스 재확인 → 입력)를 직접 밟고, 나머지는 raw 어댑터에 위임한 뒤 결과와 오류 메시지를 마스킹한다. 요청마다 `Guard::browser(&mut raw, agent)`로 만든다. [J-44, J-45]
 - broker는 `CdpBrowser`만 공개하고 `cdp`·`browser` 모듈은 숨긴다. broker에 의존하는 crate는 supervisor 하나이고(규칙 B) supervisor는 `CdpBrowser`를 `ops`에서 `GuardedBrowser`로만 쓴다. 그래서 MCP·CLI가 브라우저에 닿는 길은 제어 socket → `ops` → `GuardedBrowser` 하나뿐이다.
-- `keyharbor run`은 같은 PDP·origin 규칙을 `guard::run`에서 쓰고, 프로세스 실행과 출력 펌프만 CLI에 남는다.
+- 값이 가는 곳은 브라우저 페이지 하나다(R-52). 검사 사슬은 `pdp::checks::BROWSER` 하나이고, 검사가 보는 `UseContext.to`는 포커스가 있는 frame과 요소를 가리키는 `Destination`이다. 프로세스에 값을 넣던 `guard::run`과 `PROCESS` 사슬, `keyharbor run`은 없앴다(J-297).
 
 ### 2.4.2 세션 유스케이스와 런타임 포트
 
@@ -278,31 +278,6 @@ sequenceDiagram
   M-->>Ag: resumed
 ```
 
-### 2.5.5 `.env` 변수 주입 실행 (`keyharbor run`)
-
-에이전트가 셸 명령을 실행할 때 `.env` 값이 필요하면, 평문 `.env` 파일 대신 금고의 `env` 항목을 자식 프로세스에만 주입한다. 1Password CLI의 `op run` 방식과 같다. [R-24, [ADR-0010](adr/0010-env-run-injection.md)]
-
-```mermaid
-sequenceDiagram
-  autonumber
-  participant Ag as 에이전트 (셸)
-  participant R as keyharbor run
-  participant V as kh-vault
-  participant P as 자식 프로세스
-  Ag->>R: keyharbor run --agent codex --env myapp-dev -- npm test
-  R->>R: Policy::decide(codex, UseItem(myapp-dev))
-  R->>V: open(myapp-dev.*)
-  R->>P: spawn(npm test, env = 기존 env + 복호화한 변수)
-  R->>R: 마스커 구성 (주입한 값 + 금고 전체)
-  P-->>R: stdout / stderr
-  R-->>Ag: 마스킹된 stdout / stderr
-  R->>R: 종료 코드 전달 · 평문 zeroize · audit(secret_used, kind=env)
-```
-
-- `.env` 형식 가져오기(`keyharbor vault import-env <name> <path>`)를 제공한다. 가져온 뒤 원본 파일을 지울지는 사용자가 정한다.
-- 템플릿 모드: `.env.keyharbor` 파일에 `DATABASE_URL={{secret:myapp-dev.DATABASE_URL}}`처럼 placeholder를 적어 두면 `keyharbor run --env-file .env.keyharbor -- ...`가 치환한다. 이 파일은 비밀이 없으므로 저장소에 커밋해도 된다.
-- **한계**: 자식 프로세스는 평문을 갖는다. 그 프로세스가 값을 파일에 쓰거나 네트워크로 보내는 것은 막지 못한다. 마스킹은 **출력 경로만** 보호한다. ([03 §3.9](03-security-whitepaper.md#39-위협-모델-stride) T13)
-
 ## 2.6 상태 기계
 
 기존 `kh-domain::State::permits`의 전이를 그대로 유지한다. `recovery_required`는 **저장하는 상태가 아니라** 프로토타입처럼 조회 시점에 계산하는 표시값이다. DB 상태가 `starting`·`running`·`awaiting_user`·`stopping`인데 감독자 잠금을 잡은 프로세스가 없으면 `recovery_required`로 보여 준다. 복구(`recover --confirm-browser-closed`)는 generation 조건으로 DB 상태를 `stopped`로 되돌린다.
@@ -365,7 +340,7 @@ erDiagram
     text id PK
     text name UK "평문 · placeholder 키"
     text domain "credentials | payment | personal | developer"
-    text kind "login | secret | env | card | identity | address"
+    text kind "login | secret | card | identity | address | credential"
     int  origin_binding "1=켜짐"
     text status "draft | active | discarded"
     text source "generated | captured | requested | agent | user | import"
@@ -375,7 +350,7 @@ erDiagram
   }
   VAULT_FIELD {
     text item_id FK
-    text field "종류별 스키마의 필드 이름 또는 env 변수 이름"
+    text field "종류별 스키마의 필드 이름 또는 사람이 붙인 필드 이름"
     blob sealed "암호문 레코드 v1"
   }
   ITEM_ORIGIN {
@@ -417,7 +392,7 @@ erDiagram
 
 ### 2.7.1 도메인 분할 (R-24, R-25)
 
-관리 대상을 **다섯 개의 도메인**(bounded context)으로 나눈다. 세션은 금고 밖에 있고, 금고는 네 도메인으로 나뉜다. 분류는 Chrome 자동완성 설정의 *비밀번호 관리자 / 결제 수단 / 주소 및 기타*와, 사용자가 제안한 "기본 정보(세션·아이디·비밀번호) / 결제 정보 / 개인정보" 구분을 따른다. [사용자 결정 R-25, 세부는 설계자 판단] API 키와 환경 변수(`secret`·`env`)는 처음에 자격 증명에 있었지만, 사이트 입력칸이 아니라 프로세스·도구로 주입되는 값이라 개발자 도메인으로 나눴다. [사용자 결정 R-40, J-54]
+관리 대상을 **다섯 개의 도메인**(bounded context)으로 나눈다. 세션은 금고 밖에 있고, 금고는 네 도메인으로 나뉜다. 분류는 Chrome 자동완성 설정의 *비밀번호 관리자 / 결제 수단 / 주소 및 기타*와, 사용자가 제안한 "기본 정보(세션·아이디·비밀번호) / 결제 정보 / 개인정보" 구분을 따른다. [사용자 결정 R-25, 세부는 설계자 판단] API 키(`secret`)는 처음에 자격 증명에 있었지만 유출 피해(과금·데이터 접근)와 바인딩 기본값이 login과 달라 개발자 도메인으로 나눴다. [사용자 결정 R-40, J-54] 함께 옮겼던 `env` 종류와 프로세스 주입(`keyharbor run`)은 없앴다. `secret`은 사이트의 콘솔 입력칸에 넣는 키·토큰으로 남는다. [사용자 결정 R-52, J-297]
 
 ```mermaid
 flowchart TB
@@ -430,9 +405,8 @@ flowchart TB
     subgraph CRED["② 자격 증명 도메인 Credentials<br/>'사이트에 나임을 증명하는 것'"]
       c1["login: 아이디 · 비밀번호 · totp_seed"]
     end
-    subgraph DEV["⑤ 개발자 도메인 Developer<br/>'도구가 서비스를 부르는 열쇠'"]
+    subgraph DEV["⑤ 개발자 도메인 Developer<br/>'서비스 콘솔에 넣는 열쇠'"]
       d1["secret: API 키 · 토큰"]
-      d2["env: .env 변수 묶음"]
     end
     subgraph PAY["③ 결제 도메인 Payment<br/>'돈이 나가는 것'"]
       p1["card: 번호 · 유효기간 · CVC · 명의자"]
@@ -453,11 +427,11 @@ flowchart TB
 | 관점 | 자격 증명 | 결제 | 개인정보 | 개발자 |
 |---|---|---|---|---|
 | 유출 시 피해 | 계정 탈취 | **금전 손실** | 신원 도용 · 프라이버시 | 외부 서비스 과금 · 데이터 접근 |
-| 쓰는 곳 | 특정 서비스 한두 곳 | 상점 + 결제사 iframe | 여러 사이트의 가입·주문 폼 | 프로세스·도구 주입 (`keyharbor run`) |
-| origin 바인딩 기본 | 켜짐 | 켜짐 (상점 + 결제사 origin) | 꺼짐 | `secret` 꺼짐 → 브라우저 입력은 origin 목록이 있어야 함(R-36) · `env` 해당 없음 |
+| 쓰는 곳 | 특정 서비스 한두 곳 | 상점 + 결제사 iframe | 여러 사이트의 가입·주문 폼 | 그 서비스의 콘솔·설정 페이지 입력칸 |
+| origin 바인딩 기본 | 켜짐 | 켜짐 (상점 + 결제사 origin) | 꺼짐 | 꺼짐 → 브라우저 입력은 origin 목록이 있어야 함(R-36) |
 | 마스킹 특이점 | — | 번호 공백·하이픈 변형 | 짧은 값(우편번호 등) 오탐 주의 | — |
 | 도메인 키 | `DK_cred` | `DK_pay` | `DK_personal` | `DK_dev` |
-| 관리 앱 화면 | 비밀번호 | 결제 수단 | 개인정보 · 주소 | API 키 · 환경 변수 |
+| 관리 앱 화면 | 비밀번호 | 결제 수단 | 개인정보 · 주소 | API 키 |
 
 - **정책의 단위가 된다.** 규칙의 target으로 항목 이름뿐 아니라 도메인 전체(`--resource domain --target payment`, `… developer`)를 쓸 수 있다. 예를 들어 "codex는 결제 도메인 거부"를 규칙 하나로 건다. 기본값은 여전히 모두 허용이다(P2).
 - **키의 단위가 된다.** 도메인마다 별도 키를 둔다([03 §3.3](03-security-whitepaper.md#33-키-계층)). 이후 "결제 도메인 평문 보기는 인증 필요" 같은 선택지를 도메인 단위로 붙일 수 있다.
@@ -470,16 +444,16 @@ flowchart TB
 | 도메인 | 종류 | 필드 | 주 사용처 | origin 바인딩 기본 |
 |---|---|---|---|---|
 | 자격 증명 | `login` | `username`, `password`, `totp_seed`(선택, base32·`otpauth://`, `{{otp:항목}}`의 시드), `note` | 로그인 폼 | 켜짐 |
-| 개발자 | `secret` | `value`, `note` | API 키 등 단일 값 | 꺼짐 (브라우저 입력은 origin 목록 필요, R-36) |
-| 개발자 | `env` | 사용자가 정한 변수 이름들 (`DATABASE_URL`, `OPENAI_API_KEY` …), `note` | `keyharbor run` | 해당 없음 |
+| 개발자 | `secret` | `value`, `note` | 사이트 콘솔에 넣는 API 키·토큰 | 꺼짐 (브라우저 입력은 origin 목록 필요, R-36) |
 | 결제 | `card` | `holder`, `number`, `exp_month`, `exp_year`, `cvc`, `billing_address`(address ID), `note` | 결제 폼 (대개 결제사 iframe) | 켜짐 — 결제사 origin을 함께 등록 |
 | 개인정보 | `identity` | `full_name`, `given_name`, `family_name`, `email`, `phone`, `birth_date`, `english_name`, `hanja_name`, `gender`, `nationality`, `emergency_phone`, `military_service`·`disability`·`veterans`(비밀), `note`, 사용자 정의 필드 | 가입·주문 폼, 채용 지원서 | 꺼짐 |
 | 개인정보 | `address` | `recipient`, `line1`, `line2`, `city`, `region`, `postal_code`, `country`, `phone`, `note` | 배송·청구 주소 | 꺼짐 |
 | 자격 증명 | `credential` | `note`, 나머지는 사람이 붙이는 필드(틀에서 채울 수 있음) | 은행·학교 포털 2차 비밀번호, 회원번호, 공동인증서 비밀번호 | 꺼짐 (브라우저 입력은 origin 목록 필요, R-36·J-280) |
 
-- 종류마다 필드 스키마를 정해 두고, env를 뺀 모든 종류에 사용자가 **직접 붙인 필드**(`school`, `gpa`, `second_password` …)를 더할 수 있다(`KindSpec.custom_fields`, J-111, [사용자 결정 R-48]). 직접 붙인 필드는 기본이 비밀이고 가려진다. 항목의 plain 표시로 필드마다 일반(목록에 값이 보이고 가려지지 않음)을 고른다(J-282). 정해진 필드 이름은 그 필드 자체라 별도 필드가 되지 않는다. 모든 필드는 소속 도메인의 키로 암호화한다.
+- 종류마다 필드 스키마를 정해 두고, 모든 종류에 사용자가 **직접 붙인 필드**(`school`, `gpa`, `second_password` …)를 더할 수 있다(`KindSpec.custom_fields`, J-111, [사용자 결정 R-48]). 직접 붙인 필드는 기본이 비밀이고 가려진다. 항목의 plain 표시로 필드마다 일반(목록에 값이 보이고 가려지지 않음)을 고른다(J-282). 정해진 필드 이름은 그 필드 자체라 별도 필드가 되지 않는다. 모든 필드는 소속 도메인의 키로 암호화한다.
 - **자격 증명 틀**(R-48, J-281): 이름 + 필드 목록(필드마다 비밀/일반)이다. config 컨텍스트의 `credential_templates`에 저장하고 `KINDS`는 정적으로 둔다. 새 `credential`을 만들 때 틀을 고르면 필드 이름과 plain 표시가 채워진다. 틀에는 값이 없어 추가·제거는 약화 작업이 아니고, 틀을 지워도 항목은 남는다.
-- 브라우저 입력에 origin 목록이 있어야 하는 종류(`KindSpec.browser_needs_origin`: `secret`·`env`·`credential`)는 목록이 비면 어떤 페이지에도 들어가지 않는다(R-36, J-58, J-280).
+- 브라우저 입력에 origin 목록이 있어야 하는 종류(`KindSpec.browser_needs_origin`: `secret`·`credential`)는 목록이 비면 어떤 페이지에도 들어가지 않는다(R-36, J-58, J-280).
+- **없앤 종류 `env`**(R-52, J-295): `env` 항목이 남아 있는 금고는 열 때 그 항목을 `secret`으로 바꾼다(`Vault::retire_env_items`). 변수는 사람이 붙인 필드로 남고 암호문은 다시 봉인하지 않는다(필드 AD에 종류가 없다). 메타 MAC만 다시 서명하되, 저장된 대로 `env`로 검증된 항목만이다. 변조된 항목은 종류만 바뀌고 옛 MAC이 남아 변조로 보인다. R-40 이전 금고의 developer 도메인 옮기기보다 먼저 돈다. R-52 이전에 만든 내보내기 파일의 `env` 항목도 `secret`으로 들어온다.
 - `identity`·`address`의 origin 바인딩 기본값을 끈 이유는 여러 사이트에서 쓰는 정보이기 때문이다. 켤 수 있다. [설계자 판단]
 - `totp_seed`는 처음에 저장만 했다(J-25). #206부터 설정 `agent_otp`(기본 꺼짐)를 사람이 켜면 에이전트가 `{{otp:<항목>}}`으로 그 순간의 코드를 그 항목의 묶인 origin에만 넣는다(R-48(3), J-290, 03 §3.8.1). 이메일·SMS 코드 수신은 여전히 범위 밖이다(R-07).
 - `username`도 암호화한다. 계정 이름도 민감한 정보이기 때문이다. [설계자 판단]
@@ -530,7 +504,6 @@ classDiagram
     name: &str
     domain: Domain
     fields: &[FieldSpec]
-    free_fields: bool
     custom_fields: bool
     default_origin_binding: bool
     browser_needs_origin: bool
@@ -546,7 +519,7 @@ classDiagram
   FieldSpec ..> Vault : maskable → mask_values
 ```
 
-- 비밀 필드: `password`, `totp_seed`, `value`, `number`, `cvc`, `note`, 그리고 `env`의 모든 필드(`free_fields` → `FREE_FIELD`). 종류에 없는 필드 이름은 다른 종류가 비밀로 선언했으면 비밀로 본다(이전 `SECRET_FIELDS` 상수와 같은 동작).
+- 비밀 필드: `password`, `totp_seed`, `value`, `number`, `cvc`, `note`, 그리고 사람이 붙인 필드(`custom_fields` → `CUSTOM_FIELD`, 항목이 plain으로 표시하지 않은 것). 종류에 없는 필드 이름은 다른 종류가 비밀로 선언했으면 비밀로 본다(이전 `SECRET_FIELDS` 상수와 같은 동작).
 - 지금은 모든 필드가 `maskable`이다. 알 수 없는 종류의 값은 전부 가린다(가리는 쪽으로 실패).
 - 종류 추가: `ItemKind` 변형 하나 + `KINDS` 항목 하나.
 
@@ -582,7 +555,6 @@ flowchart TD
 | 브라우저 | `browser_navigate`, `browser_snapshot`, `browser_screenshot`, `browser_click`, `browser_fill`, `browser_select`, `browser_upload`, `browser_type`, `browser_press`, `browser_tabs`, `browser_new_tab`, `browser_switch_tab`, `browser_wait` | 신규. `fill`·`type`은 placeholder 지원 |
 | 금고 | `vault_list` | 이름·종류·필드 이름·origin·draft 여부·출처만. 메타 MAC이 맞지 않는 항목은 `{"name", "tampered": true}`만 보인다. **값 조회 도구 없음** |
 | 금고 등록 | `vault_generate`, `vault_put`, `vault_request`, `vault_wait` ✅ | [08](08-registration-flows.md). 반환값에 값 없음. 에이전트가 더한 항목은 draft이고 기존 항목을 바꾸지 않는다 [J-77] |
-| CLI 전용 | `keyharbor run --env …` | MCP 도구가 아니라 에이전트가 셸로 실행 ([§2.5.5](#255-env-변수-주입-실행-keyharbor-run)) |
 | 상태 | `site_state_get`, `site_state_set` | 세션 정책(`SessionOp::SiteState`)을 따른다. 상태는 에이전트의 메모이고 확인하지 않는다 |
 
 `session_account`(기존 OpenKeylet 이름 참조)는 `vault_list`와 `site_state`로 대체한다.

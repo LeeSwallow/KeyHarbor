@@ -57,13 +57,13 @@ flowchart LR
 
 ### 2단계 — 로컬 금고 ✅ 구현됨 (2026-10-28, 브랜치 `feat/phase2-local-vault`)
 
-테스트: `keyharbor-vault`(record·meta·KAT), `keyharbor-keystore`(파일 저장소 규칙), `keyharbor-sqlite::vault_repo`, `keyharbor-core`(init·open·schema·tamper·동시 추가·누출·rotate·dotenv·transfer), `keyharbor` CLI `tests/vault_cli.rs`(누출 스캔 `no_command_prints_plaintext` 포함). 실제 Keychain 수동 확인은 사용자 확인 대기.
+테스트: `keyharbor-vault`(record·meta·KAT), `keyharbor-keystore`(파일 저장소 규칙), `keyharbor-sqlite::vault_repo`, `keyharbor-core`(init·open·schema·tamper·동시 추가·누출·rotate·transfer), `keyharbor` CLI `tests/vault_cli.rs`(누출 스캔 `no_command_prints_plaintext` 포함). 실제 Keychain 수동 확인은 사용자 확인 대기.
 
 | 범위 | 완료 조건 |
 |---|---|
 | `kh-vault`: 레코드 v1 seal/open, Keychain 어댑터 | 왕복 테스트, AD 바꿔치기 시 실패, 잘못된 key_id 시 실패 |
-| 항목 종류 6가지(`login`·`secret`·`env`·`card`·`identity`·`address`, 모든 종류에 `note` 필드) | 종류별 스키마 검증, 모든 필드 암호화. 사용자 정의 필드는 `env`에서만 (나머지는 이후 단계) |
-| `vault init / add / list / edit / rm`, `vault import-env` | CLI에는 평문 출력 명령이 없다 ([03 §3.12](03-security-whitepaper.md#312-열린-질문--셸을-가진-에이전트와-cli-평문-경로) A안) |
+| 항목 종류(`login`·`secret`·`card`·`identity`·`address`, 모든 종류에 `note` 필드. `credential`은 #205에서 더했고 `env`는 R-52로 없앴다) | 종류별 스키마 검증, 모든 필드 암호화. 사용자 정의 필드는 #205부터 모든 종류에 |
+| `vault init / add / list / edit / rm` (`vault import-env`는 R-52로 제거) | CLI에는 평문 출력 명령이 없다 ([03 §3.12](03-security-whitepaper.md#312-열린-질문--셸을-가진-에이전트와-cli-평문-경로) A안) |
 | 데이터 이전 | 프로토타입 데이터는 **이전하지 않는다**. 재구현은 새 데이터 경로에서 시작 [설계자 판단] |
 | `vault export / import` (age 형식, [07 §7.7](07-cryptography-design.md#77-내보내기가져오기-age-형식)) | 다른 데이터 디렉터리로 가져오기 성공, 틀린 비밀번호 실패, `age -d`로 열림 |
 | `vault rotate-root` · `vault rotate-domain <domain>` | 중간 중단(프로세스 kill) 후 전부 읽힘 ([07 §7.8](07-cryptography-design.md#78-키-수명-주기)) |
@@ -71,7 +71,7 @@ flowchart LR
 
 ### 3단계 — 치환·마스킹·정책·기록 ✅ 구현됨 (2026-10-28, 브랜치 `feat/phase3-substitution-masking`)
 
-테스트: `keyharbor-domain`(정책 규칙 검증, 사용 기록 종류), `keyharbor-core`(`policy::decide` 전 분기, `mask` 겹침·변형·짧은 값·카드 형식·JSON·바이트, `Vault::masker`, `item_use`, `fill_template`), `keyharbor-sqlite`(정책 upsert, 기록·꺼짐·`audit` 스키마에 값 컬럼 없음), `keyharbor` CLI `tests/policy_cli.rs`, `tests/audit_cli.rs`(금고·정책·세션 이벤트, 기록 끄기), `tests/run_cli.rs`(자식 출력 마스킹·종료 코드·`RLIMIT_CORE`·거부 시 미실행), `tests/substitution_chrome.rs`(실제 Chrome: 허용 입력, 피싱 origin, 교차 출처 iframe, 정책·없는 항목, 페이지에 다시 보이는 값·카드 번호 공백 형식·URL의 percent-encoding 마스킹, 금고 변경 반영), `tests/mcp_stdio.rs`(세션 도구 정책, MCP로 치환·마스킹 왕복).
+테스트: `keyharbor-domain`(정책 규칙 검증, 사용 기록 종류), `keyharbor-core`(`policy::decide` 전 분기, `mask` 겹침·변형·짧은 값·카드 형식·JSON·바이트, `Vault::masker`, `item_use`), `keyharbor-sqlite`(정책 upsert, 기록·꺼짐·`audit` 스키마에 값 컬럼 없음), `keyharbor` CLI `tests/policy_cli.rs`, `tests/audit_cli.rs`(금고·정책·세션 이벤트, 기록 끄기), `tests/run_cli.rs`(자식 출력 마스킹·종료 코드·`RLIMIT_CORE`·거부 시 미실행), `tests/substitution_chrome.rs`(실제 Chrome: 허용 입력, 피싱 origin, 교차 출처 iframe, 정책·없는 항목, 페이지에 다시 보이는 값·카드 번호 공백 형식·URL의 percent-encoding 마스킹, 금고 변경 반영), `tests/mcp_stdio.rs`(세션 도구 정책, MCP로 치환·마스킹 왕복).
 
 | 범위 | 완료 조건 |
 |---|---|
@@ -81,7 +81,7 @@ flowchart LR
 | 응답 마스킹 | 금고 값이 페이지 텍스트·입력 값·URL에 있을 때 placeholder로 치환 ✅. 오류 메시지도 같은 마스커를 거친다 |
 | 정책 저장·판정 | [02 §2.8](02-system-architecture.md#28-정책-판정)의 모든 분기 단위 테스트 ✅ |
 | 사용 기록 | 이벤트 종류별 기록, 기록 끄기 ✅. 끄면 거부·경고를 포함해 아무것도 기록하지 않는다 |
-| `keyharbor run --env` / `--env-file` | 주입, stdout·stderr 마스킹, 종료 코드 전달, 정책 거부 시 실행 안 함 ✅ |
+| `keyharbor run --env` / `--env-file` | 3단계에 구현했고 R-52로 없앴다. 값은 브라우저 페이지로만 간다(03 §3.15) |
 | 카드 입력 | 같은 프로세스의 교차 출처 iframe에서 등록된 origin만 입력 ✅. **다른 사이트 iframe(OOPIF, 예: 실제 결제사 도메인)은 미완**: 그 iframe은 별도 CDP target이라 snapshot·ref가 닿지 않는다 |
 | 등록 경로 ([08](08-registration-flows.md)) | 이번 계획 범위 밖. `vault_generate`·`vault_put`·로그인 포착은 4단계에서 구현했다 ✅ (아래 4단계) |
 | 메타데이터 MAC ([07 §7.6.3](07-cryptography-design.md#763-메타데이터-mac)) | DB에서 origin 목록을 바꾸면 입력 거부 ✅ (`denied: <item> (tampered)`) |
@@ -92,18 +92,17 @@ flowchart LR
 - 감독자는 금고를 첫 치환이나 첫 응답 마스킹 때 연다. `vault_version`이 바뀌면 금고를 다시 열고 마스커를 다시 만든다(키 교체 뒤에도 맞는 키를 쓴다). 금고가 없으면 아무것도 가리지 않고, 값을 읽지 못하면 응답을 보내지 않는다.
 - 입력할 frame은 포커스가 있는 요소로 판정한다. 각 frame의 격리 world에서 `document.activeElement`를 읽어 페이지 스크립트가 결과를 바꿀 수 없게 한다.
 - 거부 응답은 `denied: <항목> (<이유>)` 하나다. 이유: `policy`, `origin`, `not_found`, `tampered`, `discarded`, `focus`, `frame`, `vault`.
-- `keyharbor run`은 origin 바인딩이 켜진 항목을 주입하지 않는다.
 - MCP의 세션 도구는 `OpenSession`·`CreateSession`·`RawCdp`를, 감독자는 `UseItem`을 판정한다. 에이전트 이름은 MCP가 제어 요청에 붙이고, 없으면 `cli`다.
 
 ### 3단계 보강 — 독립 보안 검토 대응 ✅ 구현됨 (2026-10-29, 브랜치 `feat/phase3-hardening`)
 
-계획: [`docs/superpowers/plans/2026-10-29-phase3-hardening.md`](../superpowers/plans/2026-10-29-phase3-hardening.md). 테스트: `tests/hardening_chrome.rs`(실제 Chrome: 편집 후 재조회·password 칸, shadow root·`<object>` 우회, 마스커 추측·JSON 이스케이프, selector 오라클, 탐색 TOCTOU, API 키 origin, `browser_login`), `tests/weaken_cli.rs`(약화 작업 거부·확인, `run_allowed`, developer 도메인), `tests/expiry_cli.rs`, `tests/description_cli.rs`, guard 단위 테스트(검사 체인·잠금·탐색·거부 상한·로그인), crypto KAT.
+계획: [`docs/superpowers/plans/2026-10-29-phase3-hardening.md`](../superpowers/plans/2026-10-29-phase3-hardening.md). 테스트: `tests/hardening_chrome.rs`(실제 Chrome: 편집 후 재조회·password 칸, shadow root·`<object>` 우회, 마스커 추측·JSON 이스케이프, selector 오라클, 탐색 TOCTOU, API 키 origin, `browser_login`), `tests/weaken_cli.rs`(약화 작업 거부·확인, developer 도메인), `tests/expiry_cli.rs`, `tests/description_cli.rs`, guard 단위 테스트(검사 체인·잠금·탐색·거부 상한·로그인), crypto KAT.
 
 | 항목 | 완료 조건 |
 |---|---|
 | C1 편집 후 재조회 | 치환받은 요소는 세션 동안 `[redacted]`, password는 password 칸에만 ✅ |
 | C2 shadow DOM·object | 포커스를 shadow root·frame host 끝까지 추적, 입력 뒤 포커스 변경 시 세션 잠금 ✅ |
-| C3 셸 에이전트 (R-35) | `run_allowed`, 약화 작업 터미널 확인 ✅ (약한 경계, 03 §3.1) |
+| C3 셸 에이전트 (R-35) | 약화 작업 터미널 확인 ✅ (약한 경계, 03 §3.1). `run_allowed`는 `run`과 함께 R-52로 없앴다 |
 | I1–I5 | 값이 든 요청 거부·잠금, JSON 이스케이프·form-urlencoded 변형, selector 문법, 탐색 정착 ✅ |
 | Minor | `*` 에이전트 거부, `RLIMIT_CORE=0`, 거부 기록 상한 ✅ |
 | R-36–R-40 | 안전한 기본값, 만료, 설명, `browser_login`, developer 도메인 ✅ |
@@ -140,8 +139,16 @@ flowchart LR
 
 | 범위 | 완료 조건 |
 |---|---|
-| Claude Code·Codex 플러그인 (`plugin/`: `.mcp.json`, 스킬 6개, 규칙, 명령 2개, 세션 훅) | `.mcp.json`의 명령이 서버를 띄우고 도구를 내놓음, 스킬이 있는 도구·명령만 가르침, 훅은 `keyharbor`가 없으면 조용함 ✅ (`tests/plugin.rs`). 사용자 설정을 바꾸는 `claude mcp` 확인은 하지 않음 |
+| Claude Code·Codex 플러그인 (`plugin/`: `.mcp.json`, 스킬 5개, 규칙, 명령 2개, 세션 훅) | `.mcp.json`의 명령이 서버를 띄우고 도구를 내놓음, 스킬이 있는 도구·명령만 가르침, 훅은 `keyharbor`가 없으면 조용함 ✅ (`tests/plugin.rs`). 사용자 설정을 바꾸는 `claude mcp` 확인은 하지 않음 |
 | README·이 문서 세트 갱신 | 구현된 것과 문서의 차이 없음 |
+
+### 브라우저 전용 ✅ 구현됨 (2026-12-19, 브랜치 `refactor/browser-only-core`, R-52)
+
+| 범위 | 완료 조건 |
+|---|---|
+| `keyharbor run`·`vault import-env`·`env` 종류·`run_allowed`·실행 중 조회 socket·Python keyring 연동·스킬 `using-env-secrets` 제거 | 명령과 종류가 없다. 검사 사슬은 `BROWSER` 하나다 ✅ |
+| 옛 금고와 내보내기 파일 | `env` 항목이 열 때 `secret`으로 바뀌고 변조된 항목은 변조로 남는다. 메타 MAC KAT는 그대로다 ✅ (J-295, J-296) |
+| 검토에서 찾은 것 | selector 이스케이프, native host 부모 검사, 제어·bridge socket 상한, `receive_site`의 origin 확인, 앱 클립보드·CSP, 공급망 고정, 실패한 입력 비우기, 폴더 권한, CDP 메시지 상한 ✅ (J-298–J-306). 남긴 것은 03 §3.11의 16–19 |
 
 ## 5.3 검증 게이트 (모든 단계 공통)
 
@@ -166,7 +173,6 @@ flowchart LR
 | 로그 | `tracing` 출력 |
 | 오류 메시지 | 실패 경로 테스트 |
 | 내보내기 파일 | 바이트 스캔 (암호문이어야 함) |
-| `keyharbor run` 출력 | 자식 프로세스가 변수를 그대로 출력해도 마스킹되는지 |
 
 합성 비밀은 종류마다 하나씩 만든다. 카드번호는 Luhn 검사를 통과하는 테스트 번호(예: `4242 4242 4242 4242` 형식)에 무작위 접미사를 붙여 공백·하이픈 변형까지 검사한다.
 
@@ -183,13 +189,13 @@ flowchart LR
 cargo test --release -p keyharbor-guard --test masking_throughput -- --ignored --nocapture
 ```
 
-| 금고 값 수 | 오토마톤 만들기 | redact (한 번에) | stream (4 KiB 조각) |
-|---:|---:|---:|---:|
-| 10 | 0.6 ms | 약 8,500 MiB/s | 약 1,900 MiB/s |
-| 100 | 1.4 ms | 약 760 MiB/s | 약 320 MiB/s |
-| 1,000 | 12 ms | 약 590 MiB/s | 약 250 MiB/s |
+| 금고 값 수 | 오토마톤 만들기 | redact (한 번에) |
+|---:|---:|---:|
+| 10 | 0.6 ms | 약 8,500 MiB/s |
+| 100 | 1.4 ms | 약 760 MiB/s |
+| 1,000 | 12 ms | 약 590 MiB/s |
 
 - 값은 첫 바이트가 제각각인 20자 무작위 문자열에 `+/ &`를 넣어 이스케이프·인코딩 변형이 생기게 했다. 글은 페이지 같은 HTML에 4 KiB마다 값 하나를 섞었다. 64 KiB와 1 MiB 글의 결과가 비슷해 한 줄로 적었다. 다섯 번 재서 가장 빠른 값이다.
 - 값이 10개면 Aho-Corasick 사전 필터가 대부분을 건너뛰어 빠르다. 값이 많아지면 오토마톤을 따라가는 비용이 지배한다.
-- stream이 느린 것은 조각마다 끝 부분이 값의 앞부분인지 키 있는 해시로 확인하기 때문이다(J-83). 그래도 `keyharbor run` 자식 출력이나 snapshot(최대 2,000줄) 크기에서는 사람이 느낄 지연이 아니다.
+- 조각으로 나눠 가리던 stream 마스커는 `keyharbor run`의 출력에만 쓰였고 R-52로 함께 없앴다. snapshot(최대 2,000줄) 크기에서 redact는 사람이 느낄 지연이 아니다.
 - 실제 서비스(GitHub 등) 로그인은 테스트 계정으로만, 자동화 테스트에는 넣지 않는다.

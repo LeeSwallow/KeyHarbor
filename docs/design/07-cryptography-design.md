@@ -157,7 +157,7 @@ flowchart TB
 | MK | RK에서 HKDF | 저장 안 함 | 항목 메타데이터 MAC | — |
 | DK_* | 도메인 생성 시 CSPRNG 32B (`DK_cred` 1 · `DK_pay` 2 · `DK_personal` 3 · `DK_dev` 4, 숫자는 AD의 domain 바이트) | `DOMAIN_KEY.wrapped` | 필드 암호화 | 그 도메인의 필드만 재암호화 |
 
-`DK_dev`(R-40)는 다른 도메인 키와 똑같이 만든다. 새 HKDF 라벨은 없다(J-54). R-40 이전 금고에는 이 키가 없으므로, 처음 여는 프로세스가 `vault.lock`을 잡고 키를 만들어 감싼 뒤, 자격 증명 도메인에 있던 `secret`·`env` 항목의 필드를 `DK_dev`(AD domain = 4)로 다시 봉인하고 메타 MAC을 다시 계산해 **새 키 행과 함께 한 트랜잭션**으로 커밋한다. 중간에 실패하면 아무것도 바뀌지 않고, 키 행이 있으면 이전은 끝난 것이다.
+`DK_dev`(R-40)는 다른 도메인 키와 똑같이 만든다. 새 HKDF 라벨은 없다(J-54). R-40 이전 금고에는 이 키가 없으므로, 처음 여는 프로세스가 `vault.lock`을 잡고 키를 만들어 감싼 뒤, 자격 증명 도메인에 있던 `secret` 항목(그때 있던 `env` 항목은 그 전에 `secret`으로 바뀐다, J-295)의 필드를 `DK_dev`(AD domain = 4)로 다시 봉인하고 메타 MAC을 다시 계산해 **새 키 행과 함께 한 트랜잭션**으로 커밋한다. 중간에 실패하면 아무것도 바뀌지 않고, 키 행이 있으면 이전은 끝난 것이다.
 
 **왜 RK를 직접 쓰지 않고 HKDF로 나누는가** — 한 키를 두 용도(감싸기, MAC)에 쓰지 않는다는 키 분리 원칙 때문이다. Bitwarden이 마스터 키를 HKDF로 암호화 키와 MAC 키로 늘리는 것과 같은 이유다.
 
@@ -204,7 +204,17 @@ meta_mac = HMAC-SHA256(MK,
   ‖ lp(status) ‖ lp(updated_at))
 ```
 
-v2(3단계)는 태그를 `keyharbor/meta/v2`로 바꾸고 끝에 `run_allowed (1B) ‖ opt(expires_at) ‖ opt(description) ‖ u16be(count) ‖ (lp(field) ‖ lp(text))…`(필드 설명, 정렬·중복 제거)를 더한다. v3(개발자 비밀)는 `keyharbor/meta/v3`로 바꾸고 v2 입력 끝에 `u16be(count) ‖ lp(tag_1) …`(정렬·중복 제거)를 더한다. v4는 `keyharbor/meta/v4`로 바꾸고 v3 입력 끝에 비밀이 아닌 필드 목록 `u16be(count) ‖ lp(field_1) …`(정렬·중복 제거)를 더한다. v5(#206)는 `keyharbor/meta/v5`로 바꾸고 v4 입력 끝에 `otp_allowed (1B)`를 더한다. 쓰기는 언제나 v5로 서명한다. 검증은 v5를 받고, `otp_allowed`가 켜진 항목만 v4를, 그중 비밀 아닌 필드가 없는 항목만 그 이전 MAC을 받는다: v3, 태그도 없으면 v2, v2 속성이 v1 시절 값이면 v1(이전 금고를 다시 서명하지 않고 연다). 그래서 DB에 "이 필드는 비밀 아님"이나 "코드 다시 켬"을 써 넣어도 이전 MAC으로는 통과하지 못한다. KAT는 `crates/vault/tests/kat.rs`의 `META_V1_HEX`…`META_V5_HEX` [J-85, J-87, J-290].
+v2(3단계)는 태그를 `keyharbor/meta/v2`로 바꾸고 끝에 `legacy_run_allowed (1B) ‖ opt(expires_at) ‖ opt(description) ‖ u16be(count) ‖ (lp(field) ‖ lp(text))…`(필드 설명, 정렬·중복 제거)를 더한다. v3(개발자 비밀)는 `keyharbor/meta/v3`로 바꾸고 v2 입력 끝에 `u16be(count) ‖ lp(tag_1) …`(정렬·중복 제거)를 더한다. v4는 `keyharbor/meta/v4`로 바꾸고 v3 입력 끝에 비밀이 아닌 필드 목록 `u16be(count) ‖ lp(field_1) …`(정렬·중복 제거)를 더한다. v5(#206)는 `keyharbor/meta/v5`로 바꾸고 v4 입력 끝에 `otp_allowed (1B)`를 더한다. 쓰기는 언제나 v5로 서명한다. 검증은 v5를 받고, `otp_allowed`가 켜진 항목만 v4를, 그중 비밀 아닌 필드가 없는 항목만 그 이전 MAC을 받는다: v3, 태그도 없으면 v2, v2 속성이 v1 시절 값이면 v1(이전 금고를 다시 서명하지 않고 연다). 그래서 DB에 "이 필드는 비밀 아님"이나 "코드 다시 켬"을 써 넣어도 이전 MAC으로는 통과하지 못한다. KAT는 `crates/vault/tests/kat.rs`의 `META_V1_HEX`…`META_V5_HEX` [J-85, J-87, J-290].
+
+**`legacy_run_allowed`** [J-296]: v2가 서명한 이 바이트는 `keyharbor run`이 항목 값을 넣어도 되는지였다. R-52로 `run`이 없어져 아무것도 정하지 않지만 서명 입력에는 그대로 남는다. 저장 컬럼 `vault_items.run_allowed`도 그대로이고 마이그레이션은 없다. 새 항목은 옛 종류 기본값(`legacy_run_default`: `secret`은 켜짐, 나머지는 꺼짐)을 저장한다. 그래서 형식은 v5 그대로이고, 전에 만든 MAC이 모두 검증되며, KAT가 바뀌지 않는다. `lp(kind)`의 kind는 저장된 종류 이름(문자열)이다. 없앤 종류 `env`로 서명된 항목은 그 이름으로 검증한 뒤 `secret`으로 바꾸고 다시 서명한다. 검증에 실패한 `env` 항목은 종류만 바꾸고 MAC은 두어 변조로 남긴다(J-295).
+
+```mermaid
+flowchart LR
+  a["저장된 env 항목"] --> b{"kind = env로<br/>메타 MAC 검증"}
+  b -- 통과 --> c["kind = secret<br/>MAC 다시 서명 (v5)"]
+  b -- 실패 --> d["kind = secret<br/>옛 MAC 그대로 → 변조로 표시"]
+  c & d --> e["필드 암호문은 그대로<br/>(필드 AD에 종류 없음)"]
+```
 
 `lp(x)`는 `u16be(길이) ‖ x`다. origin 목록은 정렬하고 중복을 없앤 뒤 넣는다. `status`(draft·active·discarded)도 포함해 확정 상태를 몰래 바꾸지 못하게 한다. [구현 J-27] 감독자는 치환 입력 전에 이 MAC을 검증한다. **DB 쓰기 권한은 있지만 Keychain 키를 꺼낼 수 없는 프로세스**가 origin 목록을 바꿔 피싱 origin을 추가하면 검증에 실패한다. 03의 T6을 부분적으로 완화한다(§7.9).
 
@@ -272,7 +282,7 @@ sequenceDiagram
 |---|---|---|
 | zeroize | 키와 평문은 `Zeroizing<_>` / `SecretBox<_>`로 감싸 drop 시 덮어쓴다 | 1Password·Bitwarden 클라이언트 관행 |
 | Debug 금지 | 비밀 타입은 `Debug`·`Display`를 구현하지 않거나 `[REDACTED]`를 출력 | |
-| 코어 덤프 끄기 | 감독자와 `keyharbor run`은 시작 시 `RLIMIT_CORE = 0` | |
+| 코어 덤프 끄기 | 감독자는 시작 시 `RLIMIT_CORE = 0` | |
 | 짧은 수명 | DK는 필요한 동안만 풀어 둔다. 감독자는 세션 동안 유지(마스킹 때문에) | |
 | swap | macOS는 swap을 기본으로 암호화한다. `mlock`은 best-effort로만 시도한다 | |
 | 상수 시간 비교 | MAC 검증은 라이브러리의 `verify_slice` 사용 | |

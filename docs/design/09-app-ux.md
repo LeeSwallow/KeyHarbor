@@ -51,7 +51,7 @@ flowchart TB
   root --> cred["🔑 자격 증명"]
   cred --> c1["로그인"]
   cred --> c2["API 키"]
-  cred --> c3["환경 변수"]
+  cred --> c3["자격 증명 (직접 붙인 필드)"]
   root --> pay["💳 결제<br/>카드"]
   root --> per["👤 개인정보"]
   per --> p1["신원"]
@@ -77,7 +77,7 @@ flowchart TB
 │ 자격 증명      │ │ 🔑 vercel   draft  1시간 전│ │  사이트   https://github.com  │
 │   로그인   12  │ │    me@x.com · vercel.com  │ │           + 사이트 추가        │
 │   API 키    4  │ ├───────────────────────────┤ │  origin 바인딩  [켜짐 ●]      │
-│   환경 변수 3  │ │ 🔑 naver        3일 전     │ │  메모     —                   │
+│   자격 증명 3  │ │ 🔑 naver        3일 전     │ │  메모     —                   │
 │ 결제        1  │ │    …                      │ │  ─────────────────────────── │
 │ 개인정보    2  │ └───────────────────────────┘ │  placeholder                 │
 │ ───────────    │                               │  {{secret:github.password}} ⧉│
@@ -92,7 +92,7 @@ flowchart TB
 - 3단 구성(사이드바 · 목록 · 상세)은 1Password 8, macOS 메일과 같다. 창이 좁으면 상세가 목록 위에 겹쳐 열린다.
 - 사이드바 맨 아래에 **현재 보안 상태**(인증 방식)를 항상 보여 준다. 누르면 설정 → 보안으로 간다 (U3).
 - 목록의 `●`는 "최근 1시간 안에 에이전트가 사용함", `draft` 배지는 확정 전 항목이다.
-- placeholder 옆 ⧉로 **placeholder 문자열**을 복사한다. 사용자가 프롬프트나 `.env.keyharbor`에 붙여 넣을 때 쓴다. 값이 아니므로 안전하다.
+- placeholder 옆 ⧉로 **placeholder 문자열**을 복사한다. 사용자가 프롬프트에 붙여 넣을 때 쓴다. 값이 아니므로 안전하다.
 
 ### 9.4.1 홈
 
@@ -106,7 +106,7 @@ flowchart TB
 │ ─────────────────────────────────────────────────────────────────── │
 │  최근 활동                                                          │
 │  14:02  codex   github.password   → github.com      성공            │
-│  13:58  codex   myapp-dev (env)   → keyharbor run   성공            │
+│  13:58  codex   openai.value      → openai.com      성공            │
 │  13:40  claude  bank.password     → evil.example    거부: origin    │
 │  …                                              [사용 기록 전체 →]  │
 │ ─────────────────────────────────────────────────────────────────── │
@@ -121,8 +121,7 @@ flowchart TB
 | 종류 | 상세 화면에서 다른 점 |
 |---|---|
 | 로그인 | 비밀번호 강도 표시, "비밀번호 생성" 버튼, 연결된 세션의 로그인 상태(`logged_in`/`expired`) |
-| API 키 | 값 한 줄, 허용 origin(선택) |
-| 환경 변수 | 변수 표(이름 · 값 `••••` · 보기), `.env` 가져오기, **`.env.keyharbor` 템플릿 복사**, `keyharbor run` 예시 명령 복사 |
+| API 키 | 값 한 줄, 허용 origin(브라우저에 넣으려면 있어야 한다, R-36). 옛 `env` 항목은 API 키 항목으로 바뀌어 변수가 직접 붙인 필드로 보인다(R-52) |
 | 카드 | 카드 모양 미리보기(브랜드 · 끝 4자리만), 상점·결제사 origin 목록, 청구 주소 연결 |
 | 신원 · 주소 | 필드 표, "이 주소를 카드 청구지로 쓰는 카드" 역참조 |
 | 자격 증명 | 사람이 붙인 필드 표(일반 필드는 값, 비밀 필드는 `••••` · 보기), 사이트 목록 |
@@ -272,7 +271,7 @@ stateDiagram-v2
 flowchart LR
   a["1 환영<br/>KeyHarbor가 하는 일 · 하지 않는 일"] --> b["2 금고 만들기<br/>vault init · Keychain 저장<br/>(확인 창이 뜰 수 있음 안내)"]
   b --> c["3 보안 선택<br/>기본: 인증 없음<br/>나중에 바꿀 수 있음"]
-  c --> d["4 가져오기 (선택)<br/>Chrome CSV · .env · age 내보내기"]
+  c --> d["4 가져오기 (선택)<br/>Chrome CSV · age 내보내기"]
   d --> e["5 에이전트 연결 (선택)<br/>Claude Code 플러그인 · Codex MCP 설정 복사"]
   e --> f["6 완료<br/>홈으로"]
 ```
@@ -303,8 +302,8 @@ flowchart LR
 | 대상 | Lucide 이름 | | 대상 | Lucide 이름 |
 |---|---|---|---|---|
 | 홈 | `house` | | 로그인 | `key-round` |
-| 확인 대기 | `inbox` | | API 키 | `key-square` |
-| 세션 | `app-window` | | 환경 변수 | `square-terminal` |
+| 확인 대기 | `inbox` | | API 키 | `braces` |
+| 세션 | `app-window` | | 자격 증명 | `key-square` |
 | 자격 증명 도메인 | `key` | | 카드 | `credit-card` |
 | 결제 도메인 | `wallet` | | 신원 | `id-card` |
 | 개인정보 도메인 | `user-round` | | 주소 | `map-pin` |
@@ -334,7 +333,7 @@ flowchart LR
 
 | 토큰 | 값 |
 |---|---|
-| 글꼴 | `system-ui` (한글은 Apple SD Gothic Neo), 고정폭은 `ui-monospace` (placeholder · env 이름) |
+| 글꼴 | `system-ui` (한글은 Apple SD Gothic Neo), 고정폭은 `ui-monospace` (placeholder · 필드 이름) |
 | 크기 | 11 · 13(본문) · 15 · 20 · 26 |
 | 간격 | 4pt 격자: 4 · 8 · 12 · 16 · 24 · 32 |
 | 모서리 | 6(입력) · 10(카드) · 14(창 안 패널) |
@@ -412,7 +411,7 @@ flowchart LR
 | 기본값 (바인딩 · 포착 · draft 기한 · 클립보드) | 정책 변경 | `settings_changed` |
 | 자격 증명 틀 추가 · 빼기 (값 없음, 확인 없음) | 정책 변경 | — |
 | 내보내기 (age, 비밀번호 입력 두 번) | 내보내기 | `vault_exported` |
-| 가져오기 (age · Chrome/Safari CSV · `.env`) — 미리보기 후 확정 | 편집 | `vault_imported` |
+| 가져오기 (age · Chrome/Safari CSV) — 미리보기 후 확정 | 편집 | `vault_imported` |
 | 루트 키 교체 · 도메인 키 교체 (진행 표시, 중단 안전) | 정책 변경 | `key_rotated` |
 | 금고 파기 (이름을 직접 입력해 확인) | 정책 변경 | — (기록도 함께 사라짐) |
 | 데이터 폴더 열기 · 진단 정보 복사 (값 없음) | 없음 | — |
@@ -433,6 +432,7 @@ flowchart LR
 
 - 값을 복사하면 `org.nspasteboard.ConcealedType` 표시를 붙인다. 이 표시를 존중하는 클립보드 관리자는 기록하지 않는다.
 - 기본 30초 뒤, 클립보드가 여전히 그 값이면 지운다.
+- 그 전에 메뉴 막대에서 앱을 종료해도 지운다. 지우는 타이머는 앱과 함께 죽기 때문이다(J-302).
 - 가능한 경우 값 복사보다 **placeholder 복사**를 먼저 보여 준다.
 
 ## 9.10 상태 화면
