@@ -29,7 +29,7 @@ gh workflow run pages.yml -R "$repo" && echo "pages: deploy started"
 # main takes changes only when CI is green. The maintainer may still push directly.
 gh api -X PUT "repos/$repo/branches/main/protection" --input - >/dev/null <<'JSON'
 {
-  "required_status_checks": { "strict": false, "contexts": ["test (macos-latest)", "test (ubuntu-latest)"] },
+  "required_status_checks": { "strict": false, "contexts": ["test (macos-latest)", "test (ubuntu-latest)", "deny", "app", "extension", "repo-checks"] },
   "enforce_admins": false,
   "required_pull_request_reviews": null,
   "restrictions": null
