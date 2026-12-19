@@ -15,7 +15,7 @@ use keyharbor_domain::{SessionName, vault::Origin};
 use keyharbor_supervisor::bridge::{BRIDGE_WAIT, SiteAnswer, SiteAsk, bridge_socket, listen};
 use std::{
     collections::VecDeque,
-    io::{BufRead, BufReader, StdoutLock, Write},
+    io::{BufRead, BufReader, Read, StdoutLock, Write},
     os::unix::net::{UnixListener, UnixStream},
     sync::mpsc,
 };
@@ -52,10 +52,21 @@ fn reply(stream: &UnixStream, answer: SiteAnswer) {
     }
 }
 
+/// How long an app connection may take to send its ask. Fixed: the app writes it right after
+/// connecting, so anything slower is not the app.
+const ASK_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+/// The longest ask line read: a session name and an origin fit many times over.
+const MAX_ASK_BYTES: u64 = 4096;
+
 /// The one ask an app connection carries, if it sent one.
 fn read_ask(stream: &UnixStream) -> Option<SiteAsk> {
+    // The app sends its ask at once. A connection that says nothing, or never ends its line,
+    // must not hold up the asks behind it (they are served one at a time).
+    stream.set_read_timeout(Some(ASK_READ_TIMEOUT)).ok()?;
     let mut line = String::new();
-    BufReader::new(stream).read_line(&mut line).ok()?;
+    BufReader::new(stream.take(MAX_ASK_BYTES))
+        .read_line(&mut line)
+        .ok()?;
     serde_json::from_str(line.trim()).ok()
 }
 

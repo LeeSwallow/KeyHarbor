@@ -15,13 +15,18 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader},
+    io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader},
     sync::{broadcast, mpsc, oneshot},
 };
 
 /// How many events a subscriber may fall behind before it misses some (`RecvError::Lagged`).
 /// What a miss means is up to each subscriber (`pages::watch_pages`, `navigation::track`).
 const EVENT_BACKLOG: usize = 1024;
+/// The largest message taken from the browser. A page decides how large a snapshot or an
+/// event is, so without a bound it decides how much memory this process takes; a full-page
+/// screenshot is tens of MiB, and past this the connection is closed. Fixed: it bounds
+/// memory, it is not a preference.
+const MAX_MESSAGE_BYTES: u64 = 256 * 1024 * 1024;
 /// The error of every call once the browser's side of the pipe is gone.
 pub(crate) const CONNECTION_CLOSED: &str = "browser connection closed";
 
@@ -153,9 +158,13 @@ fn spawn_reader<R>(
         let mut buffer = Vec::new();
         loop {
             buffer.clear();
-            match reader.read_until(0, &mut buffer).await {
+            let mut bounded = (&mut reader).take(MAX_MESSAGE_BYTES);
+            match bounded.read_until(0, &mut buffer).await {
                 Ok(0) | Err(_) => break,
                 Ok(_) => (),
+            }
+            if buffer.last() != Some(&0) && buffer.len() as u64 >= MAX_MESSAGE_BYTES {
+                break;
             }
             let Some(message) = protocol::decode(&mut buffer) else {
                 continue;
