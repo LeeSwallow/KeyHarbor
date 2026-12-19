@@ -3,7 +3,7 @@
 //! sent to Chrome only; nothing here returns them.
 
 use super::CdpBrowser;
-use anyhow::Result;
+use anyhow::{Result, bail};
 use keyharbor_domain::handoff_site::SiteCookie;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -58,6 +58,11 @@ impl CdpBrowser {
                 serde_json::to_string(&items)?
             ));
             let page = self.active_page().await?;
+            // The page may have been redirected (another host, a sign-in page): the handed-over
+            // storage belongs to `origin` and goes nowhere else.
+            if self.main_origin(&page).await.as_deref() != Some(origin) {
+                bail!("the site redirected elsewhere; its local storage was not restored");
+            }
             self.call(
                 "Runtime.evaluate",
                 json!({"expression": script.as_str()}),

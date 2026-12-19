@@ -119,6 +119,18 @@ impl CdpBrowser {
         Ok(element_of(&described["node"]))
     }
 
+    /// The security origin the browser reports for the page's main frame, as the browser
+    /// spells it.
+    pub(crate) async fn main_origin(&self, session: &str) -> Option<String> {
+        let tree = self
+            .call("Page.getFrameTree", json!({}), session)
+            .await
+            .ok()?;
+        tree["frameTree"]["frame"]["securityOrigin"]
+            .as_str()
+            .map(str::to_owned)
+    }
+
     /// The security origin the browser reports for `frame`, if it is an origin KeyHarbor can
     /// bind items to (HTTPS, or HTTP on localhost).
     pub(crate) async fn origin_of(&self, session: &str, frame: &str) -> Option<Origin> {
