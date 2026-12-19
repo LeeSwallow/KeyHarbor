@@ -15,7 +15,7 @@
     "check": "npm run lint && npm run test"
   },
   "dependencies": {
-    "tldts": "7.4.16"
+    "tldts": "7.6.9"
   },
   "devDependencies": {
     "@types/node": "22.20.4",
