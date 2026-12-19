@@ -91,7 +91,7 @@ quadrantChart
 |---|---|
 | 응답마다 비밀별 `str::replace` 반복 | ❌ O(비밀 수 × 길이), 겹침 처리 불명확 |
 | 정규식 OR | ❌ 이스케이프 실수 위험, 성능 예측이 어려움 |
-| **Aho-Corasick leftmost-longest** | ✅ 선형 시간, 겹침 규칙 명확 |
+| **Aho-Corasick** (처음에는 leftmost-longest, J-308부터 모든 일치의 합집합) | ✅ 선형 시간, 겹침 규칙 명확 |
 | 엔트로피·패턴 기반 탐지 (gitleaks류) | 향후 선택 기능 (금고 밖 비밀용) |
 
 ### A7. 코드베이스

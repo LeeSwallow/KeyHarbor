@@ -40,6 +40,7 @@
 - `browser_fill`은 값을 넣은 뒤 입력이 실패하거나 frame이 다른 origin으로 바뀌면 그 입력칸을 다시 비운다. `browser_login`은 뒤 칸이 거부되거나 Enter가 실패하면 채운 칸을 모두 비운다. `browser_type`과 사이트가 스스로 거절한 제출은 해당하지 않는다. (#220)
 - 감독자가 쓰는 폴더(`run/`, `profiles/`, `shots/`)는 이미 있어도 0700으로 닫는다.
 - CDP pipe 메시지는 256 MiB까지만 받고, 넘으면 브라우저 연결을 닫는다.
+- 응답 마스킹이 겹치는 값을 함께 가린다. 전에는 에이전트가 `vault_put`으로 진짜 값과 겹치는 값을 넣으면 진짜 값의 뒷부분이 응답에 남을 수 있었다. (#251)
 - 공급망: GitHub Actions를 커밋 SHA로 고정했다. 릴리스 워크플로의 기본 권한은 `contents: read`이고 태그가 `main` 위에 있는지 먼저 확인한다. 확장 스토어 비밀은 게시 단계에만 주고 `ext-v*` 태그에서만 게시한다. dependabot이 `/app`, `/app/ui`, `/integrations/browser-extension`도 본다. 플러그인 슬래시 명령은 실제로 돌리는 `keyharbor` 하위 명령만 허용한다.
 
 ## [0.3.1] - 2026-11-04

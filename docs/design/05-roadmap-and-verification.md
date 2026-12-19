@@ -183,7 +183,7 @@ flowchart LR
 - 대기 시간의 기본값(세션 시작·멈춤 15초, CDP 주소 15초, CDP 호출 30초)은 재서 정한 값이 아니다. 느린 기기의 Chrome 첫 실행이 이 시간에 걸리면(#183) 설정으로 늘린다(#201, [J-270](06-requirements-log.md)). 늘려도 보호가 약해지지 않으므로 확인하지 않는다.
 - 성능 목표치는 정하지 않았다. 마스킹 처리량은 아래처럼 쟀다(#143). 동시 세션 수는 재지 않았다: 세션마다 Chrome 프로필 하나와 감독자 프로세스 하나가 따로 돌므로 상한은 KeyHarbor보다 Chrome의 메모리가 정한다.
 
-### 마스킹 처리량 (2026-11-04, Apple M5, macOS 26.6, release 빌드)
+### 마스킹 처리량 (2026-12-19, Apple M5, macOS 27.2, release 빌드)
 
 ```sh
 cargo test --release -p keyharbor-guard --test masking_throughput -- --ignored --nocapture
@@ -191,11 +191,11 @@ cargo test --release -p keyharbor-guard --test masking_throughput -- --ignored -
 
 | 금고 값 수 | 오토마톤 만들기 | redact (한 번에) |
 |---:|---:|---:|
-| 10 | 0.6 ms | 약 8,500 MiB/s |
-| 100 | 1.4 ms | 약 760 MiB/s |
-| 1,000 | 12 ms | 약 590 MiB/s |
+| 10 | 0.8 ms | 약 870 MiB/s |
+| 100 | 0.6 ms | 약 830 MiB/s |
+| 1,000 | 7 ms | 약 630 MiB/s |
 
 - 값은 첫 바이트가 제각각인 20자 무작위 문자열에 `+/ &`를 넣어 이스케이프·인코딩 변형이 생기게 했다. 글은 페이지 같은 HTML에 4 KiB마다 값 하나를 섞었다. 64 KiB와 1 MiB 글의 결과가 비슷해 한 줄로 적었다. 다섯 번 재서 가장 빠른 값이다.
-- 값이 10개면 Aho-Corasick 사전 필터가 대부분을 건너뛰어 빠르다. 값이 많아지면 오토마톤을 따라가는 비용이 지배한다.
+- 겹치는 일치까지 찾는 검색(J-308)은 사전 필터를 쓰지 않아, 값이 10개일 때 2026-11-04 측정(약 8,500 MiB/s)보다 느리다. 값이 많을 때는 전과 비슷하다.
 - 조각으로 나눠 가리던 stream 마스커는 `keyharbor run`의 출력에만 쓰였고 R-52로 함께 없앴다. snapshot(최대 2,000줄) 크기에서 redact는 사람이 느낄 지연이 아니다.
 - 실제 서비스(GitHub 등) 로그인은 테스트 계정으로만, 자동화 테스트에는 넣지 않는다.

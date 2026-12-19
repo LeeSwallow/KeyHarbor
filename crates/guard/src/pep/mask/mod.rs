@@ -1,6 +1,7 @@
 //! Response masking (03 §3.7): every vault value — and the forms it commonly takes in pages
 //! and URLs — is replaced by its `{{secret:item.field}}` placeholder before text reaches an
-//! agent; a one-time code the session typed, by `{{otp:item}}` (`guard::codes`). One Aho-Corasick scan per string, leftmost-longest.
+//! agent; a one-time code the session typed, by `{{otp:item}}` (`guard::codes`). One Aho-Corasick scan per string;
+//! every byte any value covers is hidden, also where values overlap (J-308).
 //!
 //! Values shorter than 4 characters are not masked (they would match almost any text). The
 //! automaton keeps its own copy of the patterns, which is not zeroized on drop.
@@ -81,17 +82,48 @@ impl Masker {
     }
 
     pub fn redact(&self, text: &str) -> String {
-        match &self.automaton {
-            Some(ac) => ac.replace_all(text, &self.replacements),
-            None => text.to_owned(),
-        }
+        // Patterns are whole strings, so a match in valid UTF-8 starts and ends on a
+        // character boundary and the result is valid UTF-8; the fallback is never taken.
+        String::from_utf8(self.redact_bytes(text.as_bytes()))
+            .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
     }
 
+    /// `bytes` with every stretch that values cover replaced by their placeholders. Values
+    /// that overlap are hidden together: no one value's match can leave part of another
+    /// showing, whichever starts first or is longer (#251). A value inside another is not
+    /// named.
     pub fn redact_bytes(&self, bytes: &[u8]) -> Vec<u8> {
-        match &self.automaton {
-            Some(ac) => ac.replace_all_bytes(bytes, &self.replacements),
-            None => bytes.to_vec(),
+        let Some(ac) = &self.automaton else {
+            return bytes.to_vec();
+        };
+        let mut found: Vec<Found> = ac
+            .find_overlapping_iter(bytes)
+            .map(|m| Found {
+                start: m.start(),
+                end: m.end(),
+                pattern: m.pattern().as_usize(),
+            })
+            .collect();
+        if found.is_empty() {
+            return bytes.to_vec();
         }
+        // By start, the longer first: a match that ends no later than one before it lies
+        // inside it.
+        found.sort_by(|a, b| a.start.cmp(&b.start).then(b.end.cmp(&a.end)));
+        let mut out = Vec::with_capacity(bytes.len());
+        let mut covered = 0;
+        for one in found {
+            if one.end <= covered {
+                continue;
+            }
+            if one.start > covered {
+                out.extend_from_slice(&bytes[covered..one.start]);
+            }
+            out.extend_from_slice(self.replacements[one.pattern].as_bytes());
+            covered = one.end;
+        }
+        out.extend_from_slice(&bytes[covered..]);
+        out
     }
 
     /// Masks every string in a JSON value, object keys included.
@@ -114,7 +146,15 @@ impl Masker {
     }
 }
 
-/// The leftmost-longest automaton over `keys`. Fails only past aho-corasick's own limits
+/// One occurrence of a pattern in a text.
+struct Found {
+    start: usize,
+    end: usize,
+    pattern: usize,
+}
+
+/// The automaton over `keys`, reporting every occurrence (overlapping ones too; `Standard`
+/// is the match kind that can). Fails only past aho-corasick's own limits
 /// (state or pattern ids, pattern length); the error never names a pattern.
 fn automaton(keys: &[Zeroizing<String>]) -> Result<AhoCorasick> {
     #[cfg(test)]
@@ -122,7 +162,7 @@ fn automaton(keys: &[Zeroizing<String>]) -> Result<AhoCorasick> {
         anyhow::bail!(AUTOMATON_FAILED);
     }
     AhoCorasick::builder()
-        .match_kind(MatchKind::LeftmostLongest)
+        .match_kind(MatchKind::Standard)
         .build(keys.iter().map(|k| k.as_bytes()))
         .map_err(|_| anyhow::anyhow!(AUTOMATON_FAILED))
 }
@@ -197,13 +237,42 @@ mod tests {
         assert_eq!(Masker::empty().redact("hunter22"), "hunter22");
     }
 
+    /// #251: a value an agent stored so that it overlaps a real one (`vault_put` of the
+    /// text before a key plus the key's known start) must not uncover the rest of it.
+    #[test]
+    fn a_planted_value_that_overlaps_a_real_one_uncovers_nothing() {
+        let m = masker(&[
+            ("api", "value", "sk-KH-SYNTH-9f2a"),
+            ("api~draft-1", "value", "key: sk-"),
+        ]);
+        let shown = m.redact("Your key: sk-KH-SYNTH-9f2a.");
+        assert_eq!(
+            shown,
+            "Your {{secret:api~draft-1.value}}{{secret:api.value}}."
+        );
+        let bytes = m.redact_bytes(b"Your key: sk-KH-SYNTH-9f2a.");
+        assert_eq!(bytes, shown.as_bytes());
+        // A value inside another names only the outer one; text between values stays.
+        let m = masker(&[("a", "value", "abcd"), ("b", "value", "xabcdx")]);
+        assert_eq!(
+            m.redact("1 xabcdx 2 abcd 3"),
+            "1 {{secret:b.value}} 2 {{secret:a.value}} 3"
+        );
+        assert_eq!(m.redact("가xabcdx나"), "가{{secret:b.value}}나");
+    }
+
     #[test]
     fn longest_overlapping_value_wins() {
         let m = masker(&[("a", "value", "abcd"), ("b", "value", "abcdefgh")]);
         assert_eq!(m.redact("xabcdefghx"), "x{{secret:b.value}}x");
         assert_eq!(m.redact("xabcdefx"), "x{{secret:a.value}}efx");
         let m = masker(&[("a", "value", "1234-5678"), ("b", "value", "5678-9999")]);
-        assert_eq!(m.redact("1234-5678-9999"), "{{secret:a.value}}-9999");
+        // Two values that share a stretch are both hidden whole (J-308; before, the tail
+        // of the second stayed).
+        assert_eq!(
+            m.redact("1234-5678-9999"),
+            "{{secret:a.value}}{{secret:b.value}}"
+        );
     }
 
     #[test]
