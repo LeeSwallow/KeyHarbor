@@ -34,6 +34,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+    ignore:
+      # The app links the workspace's Diesel, so the same bound holds here.
+      - dependency-name: libsqlite3-sys
+        versions: [">=0.40"]
     groups:
       minor-and-patch:
         update-types: [minor, patch]
